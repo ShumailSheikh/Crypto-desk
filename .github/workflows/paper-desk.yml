@@ -5,6 +5,11 @@ on:
     # Every 15 minutes, around the clock. GitHub cron is UTC.
     - cron: "*/15 * * * *"
   workflow_dispatch:
+  push:
+    # Start a cycle when main changes. Ignore the state branch so publishing
+    # desk.db / dashboard_snapshot.json cannot retrigger this workflow.
+    branches:
+      - main
 
 concurrency:
   group: paper-desk-cycle
@@ -16,6 +21,8 @@ permissions:
 
 jobs:
   cycle:
+    # Extra guard: a push event must be on main. State-branch publishes never run this job.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-slim
     timeout-minutes: 4
     steps:
