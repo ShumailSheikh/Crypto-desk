@@ -18,10 +18,12 @@ python3 run_cycle.py
 
 Workflow: `.github/workflows/paper-desk.yml`
 
-- Runs about every 15 minutes, plus manual dispatch and pushes to `main`
+- One job loops for about 5 hours 30 minutes: restore state, run a cycle, publish, then sleep until the next 15-minute mark
+- Before that job exits it dispatches the next run with `gh workflow run`
+- The `*/15` cron and pushes to `main` stay as backups; `concurrency` keeps a single loop
 - Pushes to the `state` branch do not start a cycle, so publishing the snapshot cannot loop
-- Uses the 1-core `ubuntu-slim` runner
-- One cycle at a time (`concurrency` with no overlap)
+- Uses `ubuntu-latest`, which is free on public repositories and can run longer than `ubuntu-slim`'s 15-minute cap
+- A failed cycle is logged and does not stop the loop
 - Stops at 2027-01-06 00:00 America/Chicago and disables the workflow
 
 Durable files live on the `state` branch, rewritten as a single commit each cycle:
