@@ -1,0 +1,90 @@
+"""SIGNAL role: checks momentum, buy-flow ratio, and 15m candle structure."""
+import sqlite3
+from typing import Any
+
+from ..config import (
+    SIGNAL_MAX_1H_CHANGE_PCT,
+    SIGNAL_MAX_LAST_BAR_DROP_PCT,
+    SIGNAL_MIN_1H_CHANGE_PCT,
+    SIGNAL_MIN_BUY_RATIO_1H,
+    SIGNAL_MIN_SCORE,
+)
+from ..db import log_activity, log_role_decision
+from ..market_data import fetch_gt_ohlcv_15m
+
+
+def run_signal_check(conn: sqlite3.Connection, cycle_id: str, pool: dict[str, Any]) -> dict[str, Any]:
+    symbol = pool["symbol"]
+    mint = pool["token_mint"]
+    candles = fetch_gt_ohlcv_15m(pool["pool_address"], limit=36)
+
+    buys_1h = pool["buys_h1"]
+    sells_1h = pool["sells_h1"]
+    total_1h = buys_1h + sells_1h
+    buy_ratio_1h = (buys_1h / total_1h) if total_1h > 0 else 0.5
+    chg_1h = pool["change_h1_pct"]
+
+    if len(candles) < 6:
+        summary = f"{symbol}: WAIT — insufficient 15m candle history ({len(candles)} bars)."
+        log_role_decision(conn, cycle_id, "SIGNAL", "WAIT", summary, symbol=symbol, token_mint=mint)
+        log_activity(conn, cycle_id, "SIGNAL", "info", summary)
+        return {"action": "WAIT", "score": 0, "candles": candles, "reason": "insufficient candles"}
+
+    last = candles[-1]
+    last_bar_chg = ((last["c"] - last["o"]) / last["o"] * 100.0) if last["o"] > 0 else 0.0
+    sma6 = sum(c["c"] for c in candles[-6:]) / 6.0
+    above_sma6 = last["c"] >= sma6
+
+    prior_vol = sum(c["v"] for c in candles[-5:-1]) / 4.0
+    vol_ratio = (last["v"] / prior_vol) if prior_vol > 0 else 1.0
+
+    score = 0
+    notes: list[str] = []
+
+    if buy_ratio_1h >= SIGNAL_MIN_BUY_RATIO_1H:
+        score += 30
+        notes.append(f"1h buy ratio {buy_ratio_1h:.0%}")
+    else:
+        notes.append(f"weak 1h buy ratio {buy_ratio_1h:.0%}")
+
+    if SIGNAL_MIN_1H_CHANGE_PCT <= chg_1h <= SIGNAL_MAX_1H_CHANGE_PCT:
+        score += 25
+        notes.append(f"1h mom {chg_1h:+.1f}%")
+    elif chg_1h > SIGNAL_MAX_1H_CHANGE_PCT:
+        notes.append(f"overextended 1h {chg_1h:+.1f}%")
+    else:
+        notes.append(f"soft 1h mom {chg_1h:+.1f}%")
+
+    if above_sma6:
+        score += 20
+        notes.append("above 6-bar SMA")
+    else:
+        notes.append("below 6-bar SMA")
+
+    if vol_ratio >= 1.1:
+        score += 15
+        notes.append(f"vol {vol_ratio:.1f}x avg")
+    elif vol_ratio >= 0.7:
+        score += 8
+
+    if last_bar_chg >= SIGNAL_MAX_LAST_BAR_DROP_PCT:
+        score += 10
+    else:
+        score -= 20
+        notes.append(f"sharp 15m drop {last_bar_chg:+.1f}%")
+
+    score = max(0, min(100, score))
+    action = "BUY" if (score >= SIGNAL_MIN_SCORE and buy_ratio_1h >= SIGNAL_MIN_BUY_RATIO_1H and last_bar_chg >= SIGNAL_MAX_LAST_BAR_DROP_PCT) else "WAIT"
+
+    summary = f"{symbol}: {action} (score {score}/100) — {', '.join(notes)}."
+    details = {
+        "score": score,
+        "buy_ratio_1h": round(buy_ratio_1h, 3),
+        "change_h1_pct": round(chg_1h, 2),
+        "last_bar_chg_pct": round(last_bar_chg, 2),
+        "above_sma6": above_sma6,
+        "vol_ratio": round(vol_ratio, 2),
+    }
+    log_role_decision(conn, cycle_id, "SIGNAL", action, summary, symbol=symbol, token_mint=mint, details=details)
+    log_activity(conn, cycle_id, "SIGNAL", "pass" if action == "BUY" else "info", summary)
+    return {"action": action, "score": score, "candles": candles, "details": details, "reason": ", ".join(notes)}

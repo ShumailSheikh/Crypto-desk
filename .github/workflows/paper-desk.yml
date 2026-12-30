@@ -1,0 +1,64 @@
+name: paper-desk
+
+on:
+  schedule:
+    # Every 15 minutes, around the clock. GitHub cron is UTC.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: paper-desk-cycle
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  cycle:
+    runs-on: ubuntu-slim
+    timeout-minutes: 4
+    steps:
+      - name: Check Central-time deadline
+        id: gate
+        run: |
+          python3 - <<'PY'
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          import os
+
+          deadline = datetime(2027, 1, 6, 0, 0, tzinfo=ZoneInfo("America/Chicago"))
+          now = datetime.now(ZoneInfo("America/Chicago"))
+          cont = now < deadline
+          print(f"now_ct={now.isoformat()} deadline_ct={deadline.isoformat()} continue={cont}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"continue={'true' if cont else 'false'}\n")
+          PY
+
+      - name: Disable workflow after deadline
+        if: steps.gate.outputs.continue != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Reached 2027-01-06 00:00 America/Chicago; disabling paper-desk workflow."
+          gh workflow disable paper-desk.yml
+
+      - name: Check out code
+        if: steps.gate.outputs.continue == 'true'
+        uses: actions/checkout@v4
+
+      - name: Restore durable state
+        if: steps.gate.outputs.continue == 'true'
+        run: python3 -m engine.persist restore-ci
+
+      - name: Run one paper-trading cycle
+        if: steps.gate.outputs.continue == 'true'
+        run: python3 run_cycle.py
+
+      - name: Validate snapshot
+        if: steps.gate.outputs.continue == 'true'
+        run: python3 -m engine.persist validate-snapshot
+
+      - name: Publish state branch
+        if: steps.gate.outputs.continue == 'true'
+        run: python3 -m engine.persist publish-ci

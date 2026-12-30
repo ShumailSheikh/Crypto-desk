@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+state/
+*.db-wal
+*.db-shm
+.cycle.lock

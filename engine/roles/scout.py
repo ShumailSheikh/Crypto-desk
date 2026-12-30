@@ -1,0 +1,116 @@
+"""SCOUT role: discovers eligible Solana pools from public APIs."""
+from datetime import datetime, timedelta, timezone
+import sqlite3
+from typing import Any
+
+from ..config import (
+    EXCLUDED_MINTS,
+    EXCLUDED_SYMBOLS,
+    MAX_POOL_AGE_DAYS,
+    MAX_SCOUT_CANDIDATES,
+    MIN_LIQUIDITY_USD,
+    MIN_POOL_AGE_HOURS,
+    MIN_VOLUME_1H_USD,
+    MIN_VOLUME_24H_USD,
+    TOKEN_COOLDOWN_HOURS,
+)
+from ..db import log_activity, log_role_decision
+from ..market_data import (
+    fetch_dexscreener_boosted_mints,
+    fetch_gt_new_pools,
+    fetch_gt_trending_pools,
+)
+
+
+def _pool_age_hours(created_iso: Any, now: datetime) -> float:
+    if not created_iso:
+        return -1.0
+    try:
+        dt = datetime.fromisoformat(str(created_iso).replace("Z", "+00:00"))
+        return max(0.0, (now - dt).total_seconds() / 3600.0)
+    except Exception:
+        return -1.0
+
+
+def run_scout(conn: sqlite3.Connection, cycle_id: str) -> list[dict[str, Any]]:
+    now = datetime.now(timezone.utc)
+    open_mints = {
+        r["token_mint"]
+        for r in conn.execute("SELECT token_mint FROM positions WHERE status = 'OPEN'").fetchall()
+    }
+    cooldown_cutoff = (now - timedelta(hours=TOKEN_COOLDOWN_HOURS)).isoformat()
+    cooldown_mints = {
+        r["token_mint"]
+        for r in conn.execute(
+            "SELECT token_mint FROM positions WHERE status = 'CLOSED' AND closed_at >= ?",
+            (cooldown_cutoff,),
+        ).fetchall()
+    }
+
+    trending = fetch_gt_trending_pools(page=1)
+    new_pools = fetch_gt_new_pools(page=1)
+    boosted_mints = fetch_dexscreener_boosted_mints()
+
+    raw_by_mint: dict[str, dict[str, Any]] = {}
+    for pool in trending + new_pools:
+        mint = pool.get("token_mint") or ""
+        if not mint:
+            continue
+        # Keep highest-liquidity pool per token mint
+        prev = raw_by_mint.get(mint)
+        if prev is None or pool["liquidity_usd"] > prev["liquidity_usd"]:
+            raw_by_mint[mint] = pool
+
+    candidates: list[dict[str, Any]] = []
+    rejected_counts = {"age": 0, "liquidity": 0, "volume": 0, "excluded": 0, "held_or_cooldown": 0}
+
+    for mint, pool in raw_by_mint.items():
+        sym_upper = (pool.get("symbol") or "").upper()
+        if mint in EXCLUDED_MINTS or sym_upper in EXCLUDED_SYMBOLS:
+            rejected_counts["excluded"] += 1
+            continue
+        if pool.get("quote_symbol", "").upper() not in {"SOL", "WSOL", "USDC", "USDT"}:
+            rejected_counts["excluded"] += 1
+            continue
+        if mint in open_mints or mint in cooldown_mints:
+            rejected_counts["held_or_cooldown"] += 1
+            continue
+        age_h = _pool_age_hours(pool.get("pool_created_at"), now)
+        if age_h < MIN_POOL_AGE_HOURS or age_h > MAX_POOL_AGE_DAYS * 24.0:
+            rejected_counts["age"] += 1
+            continue
+        if pool["liquidity_usd"] < MIN_LIQUIDITY_USD or pool["price_usd"] <= 0:
+            rejected_counts["liquidity"] += 1
+            continue
+        if pool["volume_h24_usd"] < MIN_VOLUME_24H_USD or pool["volume_h1_usd"] < MIN_VOLUME_1H_USD:
+            rejected_counts["volume"] += 1
+            continue
+
+        pool["age_hours"] = round(age_h, 1)
+        pool["dexscreener_boosted"] = mint in boosted_mints
+        # Activity score favors healthy liquidity + strong 1h turnover
+        turnover_1h = pool["volume_h1_usd"] / max(pool["liquidity_usd"], 1.0)
+        pool["scout_score"] = round(min(turnover_1h * 20.0, 60.0) + (10.0 if pool["dexscreener_boosted"] else 0.0), 2)
+        candidates.append(pool)
+
+    candidates.sort(key=lambda p: (p["scout_score"], p["volume_h1_usd"]), reverse=True)
+    selected = candidates[:MAX_SCOUT_CANDIDATES]
+
+    verdict = "FOUND" if selected else "NONE"
+    top_syms = ", ".join(p["symbol"] for p in selected) if selected else "none"
+    summary = (
+        f"Scanned {len(raw_by_mint)} unique Solana pools; shortlisted {len(selected)} "
+        f"({top_syms}) meeting age >= {MIN_POOL_AGE_HOURS:.0f}h, liq >= ${MIN_LIQUIDITY_USD:,.0f}, 1h vol >= ${MIN_VOLUME_1H_USD:,.0f}."
+    )
+    log_role_decision(
+        conn,
+        cycle_id,
+        "SCOUT",
+        verdict,
+        summary,
+        symbol=selected[0]["symbol"] if selected else None,
+        token_mint=selected[0]["token_mint"] if selected else None,
+        details={"total_scanned": len(raw_by_mint), "shortlisted": len(selected), "rejected": rejected_counts},
+    )
+    log_activity(conn, cycle_id, "SCOUT", "info", summary)
+    return selected
