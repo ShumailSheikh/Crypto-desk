@@ -121,7 +121,9 @@ def _http_get_json(url: str, timeout: float = 15.0, retries: int = 2) -> Optiona
             retry_after = e.headers.get("Retry-After") if e.headers else None
             log.warning("HTTP %s for %s (attempt %s/%s)", e.code, url, attempt + 1, retries + 1)
             if e.code == 429 and attempt < retries:
-                wait = 2.0 * (attempt + 1)
+                wait = 8.0 * (attempt + 1)
+                if _is_geckoterminal(url) and _GT_CALL_TIMES:
+                    wait = max(wait, 60.0 - (time.monotonic() - _GT_CALL_TIMES[0]) + 0.05)
                 if retry_after:
                     try:
                         wait = max(wait, float(retry_after))
@@ -281,6 +283,14 @@ def fetch_gt_ohlcv(
     Returns None when the request failed (so callers can tell failure from "no candles").
     token=base pins the candles to the same token as the pool's base_token_price_usd.
     """
+    cache_key = f"gt-ohlcv:{pool_address}:{timeframe}:{aggregate}"
+    cached = _CACHE.get(cache_key)
+    if isinstance(cached, tuple) and len(cached) == 2:
+        cached_limit, cached_candles = cached
+        if isinstance(cached_candles, list) and int(cached_limit) >= int(limit):
+            _STATS["gt_cache_hits"] += 1
+            return cached_candles[-limit:] if limit > 0 else list(cached_candles)
+
     url = (
         f"https://api.geckoterminal.com/api/v2/networks/solana/pools/{pool_address}/ohlcv/{timeframe}"
         f"?aggregate={aggregate}&limit={limit}&currency=usd&token=base"
@@ -306,6 +316,7 @@ def fetch_gt_ohlcv(
                 "v": _safe_float(row[5]),
             })
     candles.sort(key=lambda x: x["ts"])
+    _CACHE[cache_key] = (limit, candles)
     return candles
 
 
@@ -315,6 +326,11 @@ def fetch_gt_ohlcv_15m(pool_address: str, limit: int = 40) -> list[dict[str, Any
 
 
 def fetch_gt_trades(pool_address: str, min_usd: float = 0.0) -> list[dict[str, Any]]:
+    cache_key = f"gt-trades:{pool_address}:{min_usd}"
+    cached = _CACHE.get(cache_key)
+    if isinstance(cached, list):
+        _STATS["gt_cache_hits"] += 1
+        return cached
     url = (
         f"https://api.geckoterminal.com/api/v2/networks/solana/pools/{pool_address}/trades"
         f"?trade_volume_in_usd_greater_than={min_usd}"
@@ -338,6 +354,7 @@ def fetch_gt_trades(pool_address: str, min_usd: float = 0.0) -> list[dict[str, A
             "from_token": attrs.get("from_token_address") or "",
             "to_token": attrs.get("to_token_address") or "",
         })
+    _CACHE[cache_key] = out
     return out
 
 
