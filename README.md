@@ -18,7 +18,8 @@ python3 run_cycle.py
 
 Workflow: `.github/workflows/paper-desk.yml`
 
-- Runs about every 15 minutes, plus manual dispatch
+- Runs about every 15 minutes, plus manual dispatch and pushes to `main`
+- Pushes to the `state` branch do not start a cycle, so publishing the snapshot cannot loop
 - Uses the 1-core `ubuntu-slim` runner
 - One cycle at a time (`concurrency` with no overlap)
 - Stops at 2027-01-06 00:00 America/Chicago and disables the workflow
