@@ -60,12 +60,33 @@ def _redact_secrets(text: str) -> str:
     return redacted
 
 
-def _git_env_with_token(base: Optional[dict[str, str]] = None) -> dict[str, str]:
-    """Authenticate git over HTTPS with the workflow token, without putting it in the remote URL."""
+def _checkout_has_github_auth() -> bool:
+    """True when actions/checkout already stored an Authorization header in this repo."""
+    result = subprocess.run(
+        ["git", "config", "--local", "--get", "http.https://github.com/.extraheader"],
+        cwd=str(BASE_DIR),
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    return result.returncode == 0 and bool((result.stdout or "").strip())
+
+
+def _git_env_with_token(
+    base: Optional[dict[str, str]] = None,
+    *,
+    reuse_checkout_auth: bool = False,
+) -> dict[str, str]:
+    """Authenticate git over HTTPS with the workflow token, without putting it in the remote URL.
+
+    actions/checkout already writes Authorization into the workflow repository. Adding the
+    same header again makes GitHub reject the request with HTTP 400 (duplicate Authorization).
+    The temporary publish repository has no checkout header, so that push still needs the token.
+    """
     env = dict(base or os.environ)
     env["GIT_TERMINAL_PROMPT"] = "0"
     token = _github_token()
-    if token:
+    if token and not (reuse_checkout_auth and _checkout_has_github_auth()):
         basic = base64.b64encode(f"x-access-token:{token}".encode("ascii")).decode("ascii")
         env["GIT_CONFIG_COUNT"] = "1"
         env["GIT_CONFIG_KEY_0"] = "http.https://github.com/.extraheader"
@@ -80,7 +101,7 @@ def _run_git(args: list[str], check: bool = True) -> subprocess.CompletedProcess
         check=check,
         text=True,
         capture_output=True,
-        env=_git_env_with_token(),
+        env=_git_env_with_token(reuse_checkout_auth=True),
     )
 
 

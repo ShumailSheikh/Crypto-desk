@@ -98,6 +98,16 @@ class PersistSafetyTest(unittest.TestCase):
             self.assertNotIn("secret-token-value", env["GIT_CONFIG_VALUE_0"])
             self.assertEqual(persist._redact_secrets("token secret-token-value leaked"), "token *** leaked")
 
+    def test_checkout_auth_is_not_sent_twice(self):
+        with mock.patch.dict("os.environ", {"GITHUB_TOKEN": "secret-token-value"}, clear=False), mock.patch.object(
+            persist, "_checkout_has_github_auth", return_value=True
+        ):
+            reused = persist._git_env_with_token({}, reuse_checkout_auth=True)
+            fresh = persist._git_env_with_token({})
+        self.assertNotEqual(reused.get("GIT_CONFIG_KEY_0"), "http.https://github.com/.extraheader")
+        self.assertNotIn("AUTHORIZATION: basic ", reused.get("GIT_CONFIG_VALUE_0", ""))
+        self.assertEqual(fresh["GIT_CONFIG_KEY_0"], "http.https://github.com/.extraheader")
+
     def test_snapshot_shape_rejects_nulls(self):
         snap = stabilize_snapshot(
             {
