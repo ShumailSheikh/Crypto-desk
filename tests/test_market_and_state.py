@@ -51,6 +51,14 @@ class MarketDataCacheTest(unittest.TestCase):
         self.assertEqual(getter.call_count, 1)
         self.assertIn("/pools/multi/POOL1", getter.call_args[0][0])
 
+    def test_ohlcv_cache_reuses_larger_limit(self):
+        candles = [{"ts": i, "o": 1.0, "h": 1.0, "l": 1.0, "c": 1.0, "v": 1.0} for i in range(36)]
+        market_data._CACHE["gt-ohlcv:POOL1:minute:15"] = (36, candles)
+        with mock.patch.object(market_data, "_http_get_json") as getter:
+            got = market_data.fetch_gt_ohlcv("POOL1", aggregate=15, limit=32, timeframe="minute")
+        self.assertEqual(len(got), 32)
+        getter.assert_not_called()
+
 
 class PersistSafetyTest(unittest.TestCase):
     def test_corrupt_db_is_not_replaced_by_seed(self):
@@ -81,6 +89,14 @@ class PersistSafetyTest(unittest.TestCase):
                 conn.close()
             self.assertAlmostEqual(cash, 79.9784, places=3)
             self.assertEqual(opens, 2)
+
+    def test_publish_auth_uses_token_without_putting_it_in_the_url(self):
+        with mock.patch.dict("os.environ", {"GITHUB_TOKEN": "secret-token-value"}, clear=False):
+            env = persist._git_env_with_token({})
+            self.assertEqual(env["GIT_CONFIG_KEY_0"], "http.https://github.com/.extraheader")
+            self.assertIn("AUTHORIZATION: basic ", env["GIT_CONFIG_VALUE_0"])
+            self.assertNotIn("secret-token-value", env["GIT_CONFIG_VALUE_0"])
+            self.assertEqual(persist._redact_secrets("token secret-token-value leaked"), "token *** leaked")
 
     def test_snapshot_shape_rejects_nulls(self):
         snap = stabilize_snapshot(

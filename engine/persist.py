@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import shutil
@@ -43,6 +44,35 @@ class StateError(RuntimeError):
     """Raised when persisted desk state cannot be loaded safely."""
 
 
+def _github_token() -> str:
+    return (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+
+
+def _redact_secrets(text: str) -> str:
+    token = _github_token()
+    if not text:
+        return text
+    redacted = text
+    if token:
+        redacted = redacted.replace(token, "***")
+        basic = base64.b64encode(f"x-access-token:{token}".encode("ascii")).decode("ascii")
+        redacted = redacted.replace(basic, "***")
+    return redacted
+
+
+def _git_env_with_token(base: Optional[dict[str, str]] = None) -> dict[str, str]:
+    """Authenticate git over HTTPS with the workflow token, without putting it in the remote URL."""
+    env = dict(base or os.environ)
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    token = _github_token()
+    if token:
+        basic = base64.b64encode(f"x-access-token:{token}".encode("ascii")).decode("ascii")
+        env["GIT_CONFIG_COUNT"] = "1"
+        env["GIT_CONFIG_KEY_0"] = "http.https://github.com/.extraheader"
+        env["GIT_CONFIG_VALUE_0"] = f"AUTHORIZATION: basic {basic}"
+    return env
+
+
 def _run_git(args: list[str], check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         ["git", *args],
@@ -50,6 +80,7 @@ def _run_git(args: list[str], check: bool = True) -> subprocess.CompletedProcess
         check=check,
         text=True,
         capture_output=True,
+        env=_git_env_with_token(),
     )
 
 
@@ -235,6 +266,10 @@ def publish_ci(remote: str = "origin") -> None:
         git_tmp(["add", "desk.db", "dashboard_snapshot.json", "README.md"])
         git_tmp(["commit", "-m", "Update paper desk state"])
         remote_url = _run_git(["remote", "get-url", remote]).stdout.strip()
+        if not remote_url:
+            raise StateError("could not read origin remote URL for state publish")
+        if not _github_token() and "github.com" in remote_url and "@" not in remote_url.split("://", 1)[-1]:
+            raise StateError("GITHUB_TOKEN is required to publish the state branch")
         git_tmp(["remote", "add", "origin", remote_url])
         push = subprocess.run(
             ["git", "push", "--force", "origin", f"HEAD:{STATE_BRANCH}"],
@@ -242,10 +277,11 @@ def publish_ci(remote: str = "origin") -> None:
             check=False,
             text=True,
             capture_output=True,
-            env=env,
+            env=_git_env_with_token(env),
         )
         if push.returncode != 0:
-            raise StateError(f"failed to publish state branch: {push.stderr.strip() or push.stdout.strip()}")
+            detail = _redact_secrets((push.stderr or push.stdout or "").strip())
+            raise StateError(f"failed to publish state branch: {detail}")
 
 
 def main(argv: Optional[list[str]] = None) -> int:
