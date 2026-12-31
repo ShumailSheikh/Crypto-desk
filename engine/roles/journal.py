@@ -8,7 +8,7 @@ from ..db import format_ct, log_role_decision, utc_now_iso
 from ..market_data import fetch_gt_ohlcv_15m, fetch_gt_pool, fetch_gt_trades
 from .risk import compute_portfolio_state
 
-ROLE_ORDER = ["SCOUT", "RUG", "WHALE", "SIGNAL", "RISK", "CHIEF", "SNIPER", "EXIT", "JOURNAL"]
+ROLE_ORDER = ["SCOUT", "RUG", "WHALE", "SIGNAL", "RISK", "CHIEF", "SNIPER", "EXIT", "SMART_MONEY", "JOURNAL"]
 
 
 def _fmt_price(p: float) -> str:
@@ -27,6 +27,7 @@ def write_journal_and_snapshot(
     conn: sqlite3.Connection,
     cycle_id: str,
     evaluated: list[dict[str, Any]],
+    smart_money: Optional[dict[str, Any]] = None,
 ) -> dict[str, Any]:
     now_iso = utc_now_iso()
     state = compute_portfolio_state(conn)
@@ -266,6 +267,13 @@ def write_journal_and_snapshot(
         "roles": roles_out,
         "equityCurve": equity_curve,
         "activityLog": activity_log,
+        "smartMoney": smart_money or {
+            "updatedAtCt": format_ct(now_iso),
+            "walletsTracked": 0,
+            "walletsCheckedThisCycle": 0,
+            "flags": [],
+            "recentBuys": [],
+        },
     }
 
     snapshot = stabilize_snapshot(snapshot)
@@ -303,6 +311,10 @@ def stabilize_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
     snap["closedTrades"] = snap.get("closedTrades", [])[:15]
     snap["equityCurve"] = snap.get("equityCurve", [])[-40:]
     snap["activityLog"] = snap.get("activityLog", [])[:20]
+    smart = snap.get("smartMoney")
+    if isinstance(smart, dict):
+        smart["flags"] = smart.get("flags", [])[:8]
+        smart["recentBuys"] = smart.get("recentBuys", [])[:12]
     snap["focusedToken"]["candles"] = snap["focusedToken"].get("candles", [])[-32:]
     snap["focusedToken"]["recentTrades"] = snap["focusedToken"].get("recentTrades", [])[:12]
     size = lambda: len(json.dumps(snap, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
@@ -317,4 +329,10 @@ def stabilize_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
         snap["focusedToken"]["recentTrades"] = snap["focusedToken"]["recentTrades"][:-1]
     while size() > SNAPSHOT_MAX_BYTES and len(snap["focusedToken"]["candles"]) > 8:
         snap["focusedToken"]["candles"] = snap["focusedToken"]["candles"][1:]
+    smart = snap.get("smartMoney")
+    if isinstance(smart, dict):
+        while size() > SNAPSHOT_MAX_BYTES and len(smart.get("recentBuys") or []) > 2:
+            smart["recentBuys"] = smart["recentBuys"][:-1]
+        while size() > SNAPSHOT_MAX_BYTES and len(smart.get("flags") or []) > 1:
+            smart["flags"] = smart["flags"][:-1]
     return snap
