@@ -124,6 +124,28 @@ def init_db() -> None:
                 status TEXT NOT NULL,
                 summary TEXT
             );
+
+            CREATE TABLE IF NOT EXISTS smart_wallet_cursor (
+                wallet TEXT PRIMARY KEY,
+                last_signature TEXT NOT NULL,
+                checked_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS smart_buys (
+                signature TEXT NOT NULL,
+                wallet TEXT NOT NULL,
+                handle TEXT NOT NULL,
+                mint TEXT NOT NULL,
+                symbol TEXT NOT NULL DEFAULT '',
+                usd REAL NOT NULL DEFAULT 0,
+                bought_at TEXT NOT NULL,
+                PRIMARY KEY (signature, wallet, mint)
+            );
+
+            CREATE TABLE IF NOT EXISTS smart_money_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
             """
         )
         row = conn.execute("SELECT id FROM account WHERE id = 1").fetchone()

@@ -24,6 +24,7 @@ Workflow: `.github/workflows/paper-desk.yml`
 - Pushes to the `state` branch do not start a cycle, so publishing the snapshot cannot loop
 - Uses `ubuntu-latest`, which is free on public repositories and can run longer than `ubuntu-slim`'s 15-minute cap
 - A failed cycle is logged and does not stop the loop
+- SMART MONEY watches confirmed FOMO wallets in `config/smart_wallets.json` and flags tokens bought by several of them. It does not trade. Each cycle checks a subset of wallets over the public Solana RPC, and a scan failure does not stop the cycle
 - Stops at 2027-01-06 00:00 America/Chicago and disables the workflow
 
 Durable files live on the `state` branch, rewritten as a single commit each cycle:

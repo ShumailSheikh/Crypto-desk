@@ -21,6 +21,7 @@ from engine.roles.risk import run_risk_check
 from engine.roles.rug import run_rug_check
 from engine.roles.scout import run_scout
 from engine.roles.signal import run_signal_check
+from engine.roles.smart_money import empty_smart_money, rpc_stats, run_smart_money
 from engine.roles.sniper import execute_paper_entry
 from engine.roles.whale import run_whale_check
 
@@ -78,8 +79,17 @@ def run_once() -> dict:
                 entry_event = execute_paper_entry(conn, cycle_id, winner, risk_result["approved_usd"])
                 conn.commit()
 
-            # 7. JOURNAL equity & dashboard snapshot
-            snapshot = write_journal_and_snapshot(conn, cycle_id, evaluated)
+            # 7. SMART MONEY flags only. A scan failure must not stop the trading cycle.
+            try:
+                smart_money = run_smart_money(conn, cycle_id)
+            except Exception as exc:
+                log.warning("Smart-money role failed: %s", exc)
+                log_activity(conn, cycle_id, "SMART_MONEY", "warn", f"Smart-money scan skipped: {exc}")
+                smart_money = empty_smart_money()
+            conn.commit()
+
+            # 8. JOURNAL equity & dashboard snapshot
+            snapshot = write_journal_and_snapshot(conn, cycle_id, evaluated, smart_money)
 
             summary_str = (
                 f"Cycle {cycle_id}: equity ${snapshot['account']['equityUsd']:.2f}, "
@@ -98,6 +108,13 @@ def run_once() -> dict:
                 stats["gt_cache_hits"],
                 stats["failures"],
                 stats["waits"],
+            )
+            rpc = rpc_stats()
+            log.info(
+                "Smart money RPC: calls=%s waits=%s failures=%s",
+                rpc["calls"],
+                rpc["waits"],
+                rpc["failures"],
             )
             return snapshot
         except Exception as exc:

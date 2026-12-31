@@ -1,0 +1,132 @@
+{
+  "confirmedOn": "2026-12-31",
+  "note": "Solana wallets copied from fomoindex.xyz trader pages on 2026-12-31. fomoradar.io returned Cloudflare 526, so those pages could not be rechecked. Only traders whose page showed a 7d or 30d rank are included. unipcs, 0xavast, and frankdegods were checked and left out because the live page showed only a 24h or all-time rank.",
+  "wallets": [
+    {
+      "handle": "kv4rl",
+      "wallet": "33qkCrKgTSittYJrbJK3vK8inJ3gWU4zVCiGdYQytTUj",
+      "sourceUrl": "https://fomoindex.xyz/trader/kv4rl",
+      "confirmedOn": "2026-12-31",
+      "boards": "7D #2, 30D #1"
+    },
+    {
+      "handle": "pointfarmcap",
+      "wallet": "Beqv6dzTcjV2eodo8RRXCiCcnSYrS1vkQKhfqwHXqeit",
+      "sourceUrl": "https://fomoindex.xyz/trader/pointfarmcap",
+      "confirmedOn": "2026-12-31",
+      "boards": "7D #4, 30D #4"
+    },
+    {
+      "handle": "leo",
+      "wallet": "3qBVJLMAWXCbW3nhz99T99in82zZeUHkbDeSDJThbN4Z",
+      "sourceUrl": "https://fomoindex.xyz/trader/leo",
+      "confirmedOn": "2026-12-31",
+      "boards": "7D #28, 30D #3"
+    },
+    {
+      "handle": "monke365",
+      "wallet": "5B9YG9eutctcKc2AQ3MmC3kUHqAizVpsXttXJDfxhg8t",
+      "sourceUrl": "https://fomoindex.xyz/trader/monke365",
+      "confirmedOn": "2026-12-31",
+      "boards": "7D #9, 30D #16"
+    },
+    {
+      "handle": "omakaseonly",
+      "wallet": "F5MYbjEATQFD6rxwdS2zXzEHBGuUhSGvJkUhLFAcr4hv",
+      "sourceUrl": "https://fomoindex.xyz/trader/omakaseonly",
+      "confirmedOn": "2026-12-31",
+      "boards": "7D #18, 30D #17"
+    },
+    {
+      "handle": "tvmx",
+      "wallet": "F5hkYsi8JxjyA2JHN5CA7MbnnhWubkXB2ZQB7Gkaxqs6",
+      "sourceUrl": "https://fomoindex.xyz/trader/tvmx",
+      "confirmedOn": "2026-12-31",
+      "boards": "7D #6"
+    },
+    {
+      "handle": "gtsb",
+      "wallet": "BSWzqnWrir5s54Fa94GEwBi1CSAR1q6Nio9JGsPGFcy1",
+      "sourceUrl": "https://fomoindex.xyz/trader/gtsb",
+      "confirmedOn": "2026-12-31",
+      "boards": "30D #8"
+    },
+    {
+      "handle": "midmighty",
+      "wallet": "J2iegTG1JetVeYjpCmdeh2tTCMANB1ZDRiGCf24SmgHH",
+      "sourceUrl": "https://fomoindex.xyz/trader/midmighty",
+      "confirmedOn": "2026-12-31",
+      "boards": "30D #24"
+    },
+    {
+      "handle": "dumbcrayoneater",
+      "wallet": "5FGoPPj1nL8LCnfVnpTmreqQtqLuMXXAwuS1uahMrp8V",
+      "sourceUrl": "https://fomoindex.xyz/trader/dumbcrayoneater",
+      "confirmedOn": "2026-12-31",
+      "boards": "7D #4"
+    },
+    {
+      "handle": "avgjoescrypto",
+      "wallet": "H2QSGECp13sFLJgdTsDtayX3dk18Dm6sQMSQKcew7Xzk",
+      "sourceUrl": "https://fomoindex.xyz/trader/avgjoescrypto",
+      "confirmedOn": "2026-12-31",
+      "boards": "7D #43"
+    },
+    {
+      "handle": "notarandomuser",
+      "wallet": "2L17Sw85Lh2Ca7ejEzWqyJsZ3yS4DxQhYr52X5H5xRns",
+      "sourceUrl": "https://fomoindex.xyz/trader/notarandomuser",
+      "confirmedOn": "2026-12-31",
+      "boards": "30D #35"
+    },
+    {
+      "handle": "brrrgrrrz",
+      "wallet": "GFRjGNXY8JrGSPC46inqrH4XPdUFMDLkE1oNm1nXiPsJ",
+      "sourceUrl": "https://fomoindex.xyz/trader/brrrgrrrz",
+      "confirmedOn": "2026-12-31",
+      "boards": "7D #7"
+    },
+    {
+      "handle": "0xsneakky",
+      "wallet": "FfztZq1outrYfyYbKw5P4LGo4xUc4XYEdf7o91UdS7qu",
+      "sourceUrl": "https://fomoindex.xyz/trader/0xsneakky",
+      "confirmedOn": "2026-12-31",
+      "boards": "30D #45"
+    },
+    {
+      "handle": "ogle",
+      "wallet": "jrbGz3zoBJfptXF967xp6h5TBRV55ArvGeWxTQVs5Ux",
+      "sourceUrl": "https://fomoindex.xyz/trader/ogle",
+      "confirmedOn": "2026-12-31",
+      "boards": "7D #14"
+    },
+    {
+      "handle": "sky_link",
+      "wallet": "2BjWbyCSd1hs4hycrP2DYfULQ4q4dDMVuKwW9ogSDHYv",
+      "sourceUrl": "https://fomoindex.xyz/trader/sky_link",
+      "confirmedOn": "2026-12-31",
+      "boards": "30D #12"
+    },
+    {
+      "handle": "pikachu34",
+      "wallet": "23cKMyD5BLnSyy7riTCjgbNj4sTbPQrC1Ei69X6HuAea",
+      "sourceUrl": "https://fomoindex.xyz/trader/pikachu34",
+      "confirmedOn": "2026-12-31",
+      "boards": "30D #6"
+    },
+    {
+      "handle": "deliveryydriver",
+      "wallet": "ELHXdUXQJjJ6cLWb4NizKnkmg21DHxHsgqj4D7BAMdyb",
+      "sourceUrl": "https://fomoindex.xyz/trader/deliveryydriver",
+      "confirmedOn": "2026-12-31",
+      "boards": "30D #11"
+    },
+    {
+      "handle": "0xdetweiler",
+      "wallet": "EC2f5DnHzuNRit1ExqghSifDbp1wgrzktsRRZCtU92MJ",
+      "sourceUrl": "https://fomoindex.xyz/trader/0xdetweiler",
+      "confirmedOn": "2026-12-31",
+      "boards": "7D #19"
+    }
+  ]
+}
