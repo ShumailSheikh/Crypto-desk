@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from engine.roles.smart_money import aggregate_flags, detect_buys  # noqa: E402
+from engine.roles.smart_money import WALLETS_PER_CYCLE, aggregate_flags, detect_buys, load_wallets  # noqa: E402
 
 WALLET = "Wallet1111111111111111111111111111111111111"
 TOKEN = "TokenMint111111111111111111111111111111111"
@@ -37,6 +37,17 @@ def _tx(*, pre_sol: int, post_sol: int, pre_tokens: list, post_tokens: list, fee
             "postTokenBalances": post_tokens,
         },
     }
+
+
+class WalletSeedTest(unittest.TestCase):
+    def test_unipcs_is_included_and_hourly_rotation_covers_every_wallet(self):
+        wallets = load_wallets()
+        handles = [row["handle"] for row in wallets]
+        self.assertIn("unipcs", handles)
+        unipcs = next(row for row in wallets if row["handle"] == "unipcs")
+        self.assertEqual(unipcs["wallet"], "2heJbC32Tpfcb3nbUb5ER61K11FGZVfVGtVnDm6LDogF")
+        # Four 15-minute cycles per hour must cover the full list.
+        self.assertGreaterEqual(WALLETS_PER_CYCLE * 4, len(wallets))
 
 
 class BuyDetectionTest(unittest.TestCase):

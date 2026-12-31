@@ -56,7 +56,11 @@ def load_wallets() -> list[dict[str, str]]:
         handle = str(row.get("handle") or "").strip()
         wallet = str(row.get("wallet") or "").strip()
         if handle and wallet:
-            wallets.append({"handle": handle, "wallet": wallet})
+            wallets.append({
+                "handle": handle,
+                "wallet": wallet,
+                "source": str(row.get("source") or ""),
+            })
     return wallets
 
 

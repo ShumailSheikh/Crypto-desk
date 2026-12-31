@@ -1,7 +1,19 @@
 {
   "confirmedOn": "2026-12-31",
-  "note": "Solana wallets copied from fomoindex.xyz trader pages on 2026-12-31. fomoradar.io returned Cloudflare 526, so those pages could not be rechecked. Only traders whose page showed a 7d or 30d rank are included. unipcs, 0xavast, and frankdegods were checked and left out because the live page showed only a 24h or all-time rank.",
+  "note": "Solana wallets copied from fomoindex.xyz trader pages on 2026-12-31. fomoradar.io returned Cloudflare 526 during that check. Traders tagged source user-request are included by owner request and are not held to the 7d/30d rule. Other traders are included only when the page showed a 7d or 30d rank.",
   "wallets": [
+    {
+      "handle": "unipcs",
+      "wallet": "2heJbC32Tpfcb3nbUb5ER61K11FGZVfVGtVnDm6LDogF",
+      "source": "user-request",
+      "sourceUrl": "https://fomoindex.xyz/trader/unipcs",
+      "sources": [
+        "https://fomoradar.io/traders/unipcs",
+        "https://fomoindex.xyz/trader/unipcs"
+      ],
+      "confirmedOn": "2026-12-31",
+      "boards": "fomoradar 2026-12-03: Verified, 7D #3; fomoindex linked wallet"
+    },
     {
       "handle": "kv4rl",
       "wallet": "33qkCrKgTSittYJrbJK3vK8inJ3gWU4zVCiGdYQytTUj",
