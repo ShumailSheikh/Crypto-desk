@@ -70,3 +70,13 @@ TAKE_PROFIT_PCT = 0.25          # +25% take-profit target
 TRAILING_ACTIVATE_PCT = 0.12    # Activate trailing stop at +12% gain
 TRAILING_DISTANCE_PCT = 0.08    # Trail 8% below peak price
 TIME_STOP_HOURS = 12.0          # Close after 12 hours if neither stop/target hit
+
+# Learning / repeat-loss block. Set False to restore the pre-backtest entry rules.
+TOKEN_REPEAT_LOSS_BLOCK = True
+TOKEN_REPEAT_LOSS_COUNT = 2     # Block after this many losing closes
+TOKEN_REPEAT_LOSS_HOURS = 24.0  # ...within this window
+TOKEN_SESSION_LOSS_BLOCK = False  # Backtest did not support a session-long ban after 3 losses
+TOKEN_SESSION_LOSS_COUNT = 3
+LEARNING_GATE_ENABLED = True
+LEARNING_MIN_TRADES = 8
+LEARNING_MIN_WIN_RATE = 0.40

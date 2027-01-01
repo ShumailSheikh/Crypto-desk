@@ -146,6 +146,27 @@ def init_db() -> None:
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS learning_trades (
+                position_id INTEGER PRIMARY KEY,
+                token_mint TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                score_bucket TEXT NOT NULL,
+                momentum_bucket TEXT NOT NULL,
+                liquidity_bucket TEXT NOT NULL,
+                hour_bucket TEXT NOT NULL,
+                pnl_usd REAL,
+                closed_at TEXT
+            );
+
+            CREATE TABLE IF NOT EXISTS learning_stats (
+                scope TEXT NOT NULL,
+                bucket TEXT NOT NULL,
+                trades INTEGER NOT NULL,
+                wins INTEGER NOT NULL,
+                pnl_usd REAL NOT NULL,
+                PRIMARY KEY (scope, bucket)
+            );
             """
         )
         row = conn.execute("SELECT id FROM account WHERE id = 1").fetchone()
