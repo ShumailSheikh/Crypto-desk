@@ -78,6 +78,33 @@ class BuyDetectionTest(unittest.TestCase):
         self.assertEqual(buys[0]["mint"], TOKEN)
         self.assertAlmostEqual(buys[0]["usd"], 30.0, places=2)
 
+    def test_sponsored_fill_counts_when_another_account_pays(self):
+        payer = "Payer11111111111111111111111111111111111111"
+        tx = {
+            "blockTime": 1798700000,
+            "transaction": {
+                "signatures": ["sig-sponsored"],
+                "message": {
+                    "accountKeys": [
+                        {"pubkey": payer, "signer": True},
+                        {"pubkey": WALLET, "signer": False},
+                    ]
+                },
+            },
+            "meta": {
+                "err": None,
+                "fee": 5000,
+                "preBalances": [2_000_000_000, 1_000_000],
+                "postBalances": [1_000_000_000, 1_000_000],
+                "preTokenBalances": [],
+                "postTokenBalances": [_token(WALLET, TOKEN, "1500000", 6)],
+            },
+        }
+        buys = detect_buys(tx, WALLET, sol_usd=100.0)
+        self.assertEqual(len(buys), 1)
+        self.assertEqual(buys[0]["mint"], TOKEN)
+        self.assertGreater(buys[0]["usd"], 90.0)
+
     def test_token_transfer_without_spend_is_not_a_buy(self):
         tx = _tx(
             pre_sol=1_000_000_000,

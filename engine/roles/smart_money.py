@@ -20,7 +20,10 @@ from ..market_data import fetch_rugcheck_report
 log = logging.getLogger("paper_desk.smart_money")
 
 WALLETS_PATH = BASE_DIR / "config" / "smart_wallets.json"
-RPC_URL = "https://api.mainnet-beta.solana.com"
+RPC_URLS = (
+    "https://api.mainnet-beta.solana.com",
+    "https://solana-rpc.publicnode.com",
+)
 USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 USDT_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
 WSOL_MINT = "So11111111111111111111111111111111111111112"
@@ -29,8 +32,8 @@ CASH_MINTS = {USDC_MINT, USDT_MINT, WSOL_MINT}
 WALLETS_PER_CYCLE = 5
 SIGNATURE_LIMIT = 12
 TX_PER_WALLET = 3
-RPC_CALL_BUDGET = 24
-RPC_PAUSE_SEC = 0.35
+RPC_CALL_BUDGET = 40
+RPC_PAUSE_SEC = 0.55
 WINDOW_SEC = 24 * 3600
 FLAG_WALLETS = 3
 WATCH_WALLETS = 2
@@ -129,6 +132,39 @@ def _account_keys(tx: dict[str, Any]) -> list[str]:
     return out
 
 
+def _fee_payer_spend_sol(tx: dict[str, Any]) -> float:
+    """SOL the fee payer spent beyond the network fee."""
+    meta = tx.get("meta") or {}
+    keys = _account_keys(tx)
+    pre = meta.get("preBalances") or []
+    post = meta.get("postBalances") or []
+    if not keys or not pre or not post:
+        return 0.0
+    fee_sol = int(meta.get("fee") or 0) / 1_000_000_000
+    spent = (int(pre[0]) - int(post[0])) / 1_000_000_000 - fee_sol
+    return spent if spent > 0 else 0.0
+
+
+def _any_cash_decrease(meta: dict[str, Any]) -> bool:
+    """True when any account's USDC, USDT, or wrapped SOL balance fell."""
+    pre_rows = meta.get("preTokenBalances") or []
+    post_rows = meta.get("postTokenBalances") or []
+    pre: dict[tuple[str, str], float] = {}
+    post: dict[tuple[str, str], float] = {}
+    for row in pre_rows:
+        mint = str(row.get("mint") or "")
+        if mint in CASH_MINTS:
+            pre[(str(row.get("owner") or ""), mint)] = _token_amount(row)
+    for row in post_rows:
+        mint = str(row.get("mint") or "")
+        if mint in CASH_MINTS:
+            post[(str(row.get("owner") or ""), mint)] = _token_amount(row)
+    for key, amount in pre.items():
+        if post.get(key, 0.0) < amount - 0.00001:
+            return True
+    return False
+
+
 def detect_buys(tx: dict[str, Any], wallet: str, sol_usd: float = 0.0) -> list[dict[str, Any]]:
     """Return token buys: an SPL balance rose while SOL or USDC fell."""
     if not tx or not wallet:
@@ -164,15 +200,23 @@ def detect_buys(tx: dict[str, Any], wallet: str, sol_usd: float = 0.0) -> list[d
             if idx == 0:
                 sol_delta += fee_sol
 
+    wsol_delta = post.get(WSOL_MINT, 0.0) - pre.get(WSOL_MINT, 0.0)
     spent_usdc = usdc_delta < -0.01
     spent_sol = sol_delta < -0.00001
-    if not spent_usdc and not spent_sol:
+    spent_wsol = wsol_delta < -0.00001
+    payer_spend_sol = _fee_payer_spend_sol(tx)
+    other_cash_out = _any_cash_decrease(meta)
+    if not (spent_usdc or spent_sol or spent_wsol or payer_spend_sol > 0.00001 or other_cash_out):
         return []
 
     if spent_usdc:
         spend_usd = abs(usdc_delta)
-    elif sol_usd > 0:
+    elif spent_sol and sol_usd > 0:
         spend_usd = abs(sol_delta) * sol_usd
+    elif spent_wsol and sol_usd > 0:
+        spend_usd = abs(wsol_delta) * sol_usd
+    elif payer_spend_sol > 0 and sol_usd > 0:
+        spend_usd = payer_spend_sol * sol_usd
     else:
         spend_usd = 0.0
     share = spend_usd / len(increased)
@@ -260,7 +304,7 @@ def _rpc(method: str, params: list[Any]) -> Any:
             raise RuntimeError("smart-money RPC budget exhausted")
         _RPC_STATS["calls"] += 1
         req = urllib.request.Request(
-            RPC_URL,
+            RPC_URLS[attempt % len(RPC_URLS)],
             data=body,
             headers={"Content-Type": "application/json", "User-Agent": "SolanaPaperDesk/1.0"},
         )
@@ -275,9 +319,9 @@ def _rpc(method: str, params: list[Any]) -> Any:
             last_err = exc
             _RPC_STATS["failures"] += 1
             if exc.code == 429 and attempt < 2:
-                wait = 2.0 * (attempt + 1)
+                wait = 4.0 * (attempt + 1)
                 _RPC_STATS["waits"] += 1
-                log.warning("Solana RPC 429 on %s; sleeping %.1fs", method, wait)
+                log.warning("Solana RPC 429 on %s; switching endpoint and sleeping %.1fs", method, wait)
                 time.sleep(wait)
                 continue
             raise
@@ -335,7 +379,7 @@ def _scan_wallet(conn: sqlite3.Connection, handle: str, wallet: str, sol_usd: fl
         sig = str(item["signature"])
         tx = _rpc(
             "getTransaction",
-            [sig, {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 0}],
+            [sig, {"encoding": "jsonParsed", "maxSupportedTransactionVersion": 1}],
         )
         processed += 1
         advanced = sig
