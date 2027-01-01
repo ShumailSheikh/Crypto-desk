@@ -27,6 +27,7 @@ from ..config import (
     TRAILING_DISTANCE_PCT,
 )
 from ..db import log_activity, log_role_decision, utc_now_iso
+from ..learning import record_close
 from ..market_data import fetch_gt_ohlcv, fetch_gt_pool, prefetch_gt_pools
 from .sniper import calc_slippage_bps
 
@@ -297,6 +298,7 @@ def run_exit_checks(conn: sqlite3.Connection, cycle_id: str) -> list[dict[str, A
                          "closed_at": closed_iso},
             )
             log_activity(conn, cycle_id, "EXIT", "action", summary)
+            record_close(conn, int(pos_id), mint, sym, realized_pnl, closed_iso)
             closed_events.append({"position_id": pos_id, "symbol": sym, "reason": exit_reason, "pnl_usd": realized_pnl})
             continue
 

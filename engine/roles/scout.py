@@ -15,6 +15,7 @@ from ..config import (
     TOKEN_COOLDOWN_HOURS,
 )
 from ..db import log_activity, log_role_decision
+from ..learning import log_block, token_block_reason
 from ..market_data import (
     fetch_dexscreener_boosted_mints,
     fetch_gt_new_pools,
@@ -74,6 +75,11 @@ def run_scout(conn: sqlite3.Connection, cycle_id: str) -> list[dict[str, Any]]:
             continue
         if mint in open_mints or mint in cooldown_mints:
             rejected_counts["held_or_cooldown"] += 1
+            continue
+        block_reason = token_block_reason(conn, mint, pool.get("symbol") or mint[:6])
+        if block_reason:
+            rejected_counts["held_or_cooldown"] += 1
+            log_block(conn, cycle_id, block_reason)
             continue
         age_h = _pool_age_hours(pool.get("pool_created_at"), now)
         if age_h < MIN_POOL_AGE_HOURS or age_h > MAX_POOL_AGE_DAYS * 24.0:

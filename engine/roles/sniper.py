@@ -10,6 +10,7 @@ from ..config import (
     TAKE_PROFIT_PCT,
 )
 from ..db import log_activity, log_role_decision, utc_now_iso
+from ..learning import record_entry
 
 
 def calc_slippage_bps(order_usd: float, liquidity_usd: float) -> float:
@@ -86,6 +87,7 @@ def execute_paper_entry(
         ),
     )
     pos_id = cur.lastrowid
+    record_entry(conn, int(pos_id), pool, winner.get("signal") or {})
 
     conn.execute(
         """
