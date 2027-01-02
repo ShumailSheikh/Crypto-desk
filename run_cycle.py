@@ -59,9 +59,21 @@ def run_once() -> dict:
             # 3. Screen each candidate through RUG -> WHALE -> SIGNAL
             evaluated = []
             for pool in candidates:
-                rug = run_rug_check(conn, cycle_id, pool)
-                whale = run_whale_check(conn, cycle_id, pool)
-                signal = run_signal_check(conn, cycle_id, pool)
+                try:
+                    rug = run_rug_check(conn, cycle_id, pool)
+                    whale = run_whale_check(conn, cycle_id, pool)
+                    signal = run_signal_check(conn, cycle_id, pool)
+                except Exception as exc:
+                    log.warning("Skipping %s after screen error: %s", pool.get("symbol"), exc)
+                    log_activity(
+                        conn,
+                        cycle_id,
+                        "SCOUT",
+                        "warn",
+                        f"Skipped {pool.get('symbol') or 'candidate'} after a screen error.",
+                    )
+                    conn.commit()
+                    continue
                 evaluated.append({"pool": pool, "rug": rug, "whale": whale, "signal": signal})
                 conn.commit()
 
@@ -103,9 +115,13 @@ def run_once() -> dict:
             conn.commit()
             stats = market_stats()
             log.info(
-                "Market data: gt_calls=%s cache_hits=%s failures=%s waits=%s",
+                "Market data: gt_calls=%s dexscreener_calls=%s rugcheck_calls=%s "
+                "cache_hits=%s http_429=%s failures=%s waits=%s",
                 stats["gt_calls"],
+                stats.get("dexscreener_calls", 0),
+                stats.get("rugcheck_calls", 0),
                 stats["gt_cache_hits"],
+                stats.get("http_429", 0),
                 stats["failures"],
                 stats["waits"],
             )

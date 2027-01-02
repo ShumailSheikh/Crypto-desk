@@ -21,7 +21,8 @@ MAX_POOL_AGE_DAYS = 14.0        # Focus on active recent memecoin/token pools
 MIN_LIQUIDITY_USD = 25_000.0
 MIN_VOLUME_24H_USD = 50_000.0
 MIN_VOLUME_1H_USD = 5_000.0
-MAX_SCOUT_CANDIDATES = 5        # Polite API usage per cycle
+MAX_SCOUT_CANDIDATES = 10       # Shortlist size after the wider pool scan
+SCOUT_TARGET_POOLS = 100        # Stop pulling extra pages once this many unique pools are seen
 
 # Excluded base tokens (majors / stables)
 EXCLUDED_MINTS = {
