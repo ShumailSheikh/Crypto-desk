@@ -19,7 +19,7 @@ class MarketDataCacheTest(unittest.TestCase):
 
     def test_http_cache_avoids_duplicate_geckoterminal_calls(self):
         payload = {"data": []}
-        with mock.patch.object(market_data, "_throttle_geckoterminal", return_value=True), mock.patch(
+        with mock.patch.object(market_data, "_throttle_source", return_value=True), mock.patch(
             "urllib.request.urlopen"
         ) as urlopen:
             resp = mock.MagicMock()

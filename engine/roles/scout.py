@@ -25,6 +25,7 @@ from ..config import (
 from ..db import log_activity, log_role_decision
 from ..learning import log_block, token_block_reason
 from ..market_data import (
+    scan_budget_left,
     fetch_dexscreener_boosted_mints,
     fetch_dexscreener_latest_boosts,
     fetch_dexscreener_latest_profiles,
@@ -89,12 +90,14 @@ def run_scout(conn: sqlite3.Connection, cycle_id: str) -> list[dict[str, Any]]:
 
     if WIDE_SCOUT_ENABLED:
         for page in (1, 2):
+            if not scan_budget_left():
+                break
             _absorb(fetch_gt_trending_pools(page=page), trending=True)
             _absorb(fetch_gt_new_pools(page=page), new_feed=True)
             _absorb(fetch_gt_top_volume_pools(page=page))
             if len(raw_by_mint) >= SCOUT_TARGET_POOLS:
                 break
-        if len(raw_by_mint) < 80:
+        if len(raw_by_mint) < 80 and scan_budget_left():
             _absorb(fetch_gt_top_volume_pools(page=3))
             _absorb(fetch_gt_trending_pools(page=3), trending=True)
     else:
