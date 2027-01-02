@@ -14,6 +14,8 @@ from engine.roles.signal import _load_candles  # noqa: E402
 class OhlcvBudgetTest(unittest.TestCase):
     def setUp(self):
         market_data.reset_cycle_market_state()
+        market_data._CACHE.clear()
+        market_data._CACHE_AT.clear()
         market_data._GT_CALL_TIMES.clear()
         self._gt_max = market_data.GT_MAX_CALLS_PER_MIN
         self._reserve = market_data.GT_OHLCV_RESERVE
@@ -50,6 +52,23 @@ class OhlcvBudgetTest(unittest.TestCase):
             self.assertFalse(market_data._throttle_source(url))
         market_data.set_request_priority(True)
         self.assertTrue(market_data._throttle_source(url))
+
+    def test_cycle_reset_keeps_candle_cache(self):
+        now = int(__import__("time").time())
+        bars = [{"ts": now, "o": 1, "h": 1, "l": 1, "c": 1, "v": 1} for _ in range(8)]
+        market_data._cache_put("gt-ohlcv:POOL1:minute:15", (36, bars))
+        market_data.reset_cycle_market_state()
+        cached = market_data._cache_get("gt-ohlcv:POOL1:minute:15")
+        self.assertIsInstance(cached, tuple)
+        self.assertEqual(len(cached[1]), 8)
+
+    def test_older_pool_does_not_relabel_a_failed_15m_fetch_as_5m(self):
+        with mock.patch("engine.roles.signal.fetch_gt_ohlcv", return_value=None) as fetch:
+            candles, aggregate, status = _load_candles({"pool_address": "POOL", "age_hours": 30, "early": False})
+        self.assertEqual(status, "unavailable")
+        self.assertEqual(aggregate, 15)
+        self.assertEqual(candles, [])
+        fetch.assert_called_once_with("POOL", aggregate=15, limit=36, timeframe="minute")
 
     def test_young_pool_uses_five_minute_candles(self):
         bars = [{"ts": i, "o": 1, "h": 1, "l": 1, "c": 1, "v": 1} for i in range(8)]

@@ -52,7 +52,8 @@ class MarketDataCacheTest(unittest.TestCase):
         self.assertIn("/pools/multi/POOL1", getter.call_args[0][0])
 
     def test_ohlcv_cache_reuses_larger_limit(self):
-        candles = [{"ts": i, "o": 1.0, "h": 1.0, "l": 1.0, "c": 1.0, "v": 1.0} for i in range(36)]
+        now = int(__import__("time").time())
+        candles = [{"ts": now - (35 - i) * 900, "o": 1.0, "h": 1.0, "l": 1.0, "c": 1.0, "v": 1.0} for i in range(36)]
         market_data._CACHE["gt-ohlcv:POOL1:minute:15"] = (36, candles)
         with mock.patch.object(market_data, "_http_get_json") as getter:
             got = market_data.fetch_gt_ohlcv("POOL1", aggregate=15, limit=32, timeframe="minute")

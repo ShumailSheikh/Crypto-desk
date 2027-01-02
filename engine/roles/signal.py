@@ -17,7 +17,7 @@ from ..config import (
     SMART_MONEY_ENTRY_BOOST,
 )
 from ..db import log_activity, log_role_decision
-from ..market_data import fetch_gt_ohlcv
+from ..market_data import fetch_dexscreener_pools, fetch_gt_ohlcv, last_ohlcv_status
 
 # Finer bars for pools that cannot yet have six 15-minute candles.
 EARLY_DROP_PCT = {5: -5.0, 1: -3.0}
@@ -31,7 +31,9 @@ def _load_candles(pool: dict[str, Any]) -> tuple[list[dict[str, Any]], int, str]
     if early:
         plans = ((5, 36), (1, 60))
     else:
-        plans = ((15, 36), (5, 36))
+        # Older pools stay on 15m. A failed 15m fetch is not retried as 5m, which only
+        # doubles rate-limit pressure and mislabels the error.
+        plans = ((15, 36),)
     saw_response = False
     last: list[dict[str, Any]] = []
     last_agg = plans[0][0]
@@ -44,6 +46,8 @@ def _load_candles(pool: dict[str, Any]) -> tuple[list[dict[str, Any]], int, str]
         last = candles
         if len(candles) >= 6:
             return candles, aggregate, "ok"
+        if early:
+            continue
     if not saw_response:
         return [], last_agg, "unavailable"
     return last, last_agg, "short"
@@ -53,36 +57,63 @@ def run_signal_check(conn: sqlite3.Connection, cycle_id: str, pool: dict[str, An
     symbol = pool["symbol"]
     mint = pool["token_mint"]
     candles, aggregate, status = _load_candles(pool)
+    http_status = last_ohlcv_status(pool["pool_address"], aggregate)
+    source = "geckoterminal"
+    log_activity(
+        conn,
+        cycle_id,
+        "SIGNAL",
+        "info",
+        f"{symbol}: OHLCV {aggregate}m HTTP {http_status or 'none'}, {len(candles)} bars.",
+    )
 
     buys_1h = pool["buys_h1"]
     sells_1h = pool["sells_h1"]
     total_1h = buys_1h + sells_1h
     buy_ratio_1h = (buys_1h / total_1h) if total_1h > 0 else 0.5
     chg_1h = pool["change_h1_pct"]
+    degraded = False
 
     if status != "ok":
-        if status == "unavailable":
-            summary = f"{symbol}: WAIT — {aggregate}m candles unavailable."
-        else:
-            summary = f"{symbol}: WAIT — insufficient {aggregate}m candle history ({len(candles)} bars)."
-        log_role_decision(
-            conn, cycle_id, "SIGNAL", "WAIT", summary, symbol=symbol, token_mint=mint,
-            details={"candles": len(candles), "aggregate": aggregate, "status": status},
-        )
-        log_activity(conn, cycle_id, "SIGNAL", "info", summary)
-        return {"action": "WAIT", "score": 0, "candles": candles, "reason": status, "aggregate": aggregate}
+        degraded_pool = _dex_fallback(pool)
+        if degraded_pool is None:
+            if status == "unavailable":
+                summary = f"{symbol}: WAIT — {aggregate}m candles unavailable (HTTP {http_status or 'none'})."
+            else:
+                summary = f"{symbol}: WAIT — insufficient {aggregate}m candle history ({len(candles)} bars)."
+            log_role_decision(
+                conn, cycle_id, "SIGNAL", "WAIT", summary, symbol=symbol, token_mint=mint,
+                details={"candles": len(candles), "aggregate": aggregate, "status": status, "httpStatus": http_status, "source": source},
+            )
+            log_activity(conn, cycle_id, "SIGNAL", "info", summary)
+            return {"action": "WAIT", "score": 0, "candles": candles, "reason": status, "aggregate": aggregate, "source": source, "httpStatus": http_status}
+        pool = degraded_pool
+        buys_1h = pool["buys_h1"]
+        sells_1h = pool["sells_h1"]
+        total_1h = buys_1h + sells_1h
+        buy_ratio_1h = (buys_1h / total_1h) if total_1h > 0 else 0.5
+        chg_1h = pool["change_h1_pct"]
+        degraded = True
+        source = "dexscreener"
+        candles = []
+        aggregate = 5
 
-    last = candles[-1]
-    last_bar_chg = ((last["c"] - last["o"]) / last["o"] * 100.0) if last["o"] > 0 else 0.0
-    sma6 = sum(c["c"] for c in candles[-6:]) / 6.0
-    above_sma6 = last["c"] >= sma6
-
-    prior_vol = sum(c["v"] for c in candles[-5:-1]) / 4.0
-    vol_ratio = (last["v"] / prior_vol) if prior_vol > 0 else 1.0
-    drop_limit = EARLY_DROP_PCT.get(aggregate, SIGNAL_MAX_LAST_BAR_DROP_PCT)
+    if degraded:
+        last_bar_chg = float(pool.get("change_m15_pct") or 0.0)
+        above_sma6 = chg_1h >= 0
+        vol_ratio = 1.0
+        drop_limit = -5.0
+    else:
+        last = candles[-1]
+        last_bar_chg = ((last["c"] - last["o"]) / last["o"] * 100.0) if last["o"] > 0 else 0.0
+        sma6 = sum(c["c"] for c in candles[-6:]) / 6.0
+        above_sma6 = last["c"] >= sma6
+        prior_vol = sum(c["v"] for c in candles[-5:-1]) / 4.0
+        vol_ratio = (last["v"] / prior_vol) if prior_vol > 0 else 1.0
+        drop_limit = EARLY_DROP_PCT.get(aggregate, SIGNAL_MAX_LAST_BAR_DROP_PCT)
 
     score = 0
-    notes: list[str] = [f"{aggregate}m bars"]
+    notes: list[str] = ["DexScreener degraded" if degraded else f"{aggregate}m bars"]
 
     if buy_ratio_1h >= SIGNAL_MIN_BUY_RATIO_1H:
         score += 30
@@ -147,7 +178,25 @@ def run_signal_check(conn: sqlite3.Connection, cycle_id: str, pool: dict[str, An
         "vol_ratio": round(vol_ratio, 2),
         "candles": len(candles),
         "aggregate": aggregate,
+        "httpStatus": http_status,
+        "source": source,
     }
     log_role_decision(conn, cycle_id, "SIGNAL", action, summary, symbol=symbol, token_mint=mint, details=details)
     log_activity(conn, cycle_id, "SIGNAL", "pass" if action == "BUY" else "info", summary)
-    return {"action": action, "score": score, "candles": candles, "details": details, "reason": ", ".join(notes), "aggregate": aggregate}
+    return {"action": action, "score": score, "candles": candles, "details": details, "reason": ", ".join(notes), "aggregate": aggregate, "source": source, "httpStatus": http_status}
+
+
+def _dex_fallback(pool: dict[str, Any]) -> dict[str, Any] | None:
+    """Use DexScreener window stats when GeckoTerminal candles are unavailable."""
+    mint = pool.get("token_mint") or ""
+    if not mint:
+        return None
+    rows = fetch_dexscreener_pools([mint])
+    if not rows:
+        return None
+    fresh = dict(pool)
+    fresh.update(rows[0])
+    fresh["pool_address"] = pool.get("pool_address") or fresh.get("pool_address")
+    fresh["token_mint"] = mint
+    fresh["symbol"] = pool.get("symbol") or fresh.get("symbol")
+    return fresh

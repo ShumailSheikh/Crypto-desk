@@ -21,7 +21,13 @@ from engine.config import (
     STATE_DIR,
 )
 from engine.db import get_conn, init_db, log_activity, utc_now_iso
-from engine.market_data import fetch_dexscreener_pools, market_stats, reset_cycle_market_state, set_request_priority
+from engine.market_data import (
+    fetch_dexscreener_pools,
+    flush_ohlcv_cache,
+    market_stats,
+    reset_cycle_market_state,
+    set_request_priority,
+)
 from engine.persist import StateError, require_valid_state
 from engine.roles.chief import run_chief_decision
 from engine.roles.exit import run_exit_checks
@@ -188,6 +194,7 @@ def run_once() -> dict:
                 smart_money = empty_smart_money()
             conn.commit()
 
+            flush_ohlcv_cache(conn)
             snapshot = write_journal_and_snapshot(conn, cycle_id, evaluated, smart_money)
 
             summary_str = (

@@ -25,7 +25,7 @@ LEGACY_STARTING_BALANCE_USD = 100.0
 
 # Faster loop. Set FAST_CYCLES_ENABLED False to restore the 15-minute cadence.
 FAST_CYCLES_ENABLED = True
-ENTRY_CYCLE_SECONDS = 120
+ENTRY_CYCLE_SECONDS = 270  # Full screens every 4.5 minutes; exits still poll every 45s.
 EXIT_POLL_SECONDS = 45
 PUBLISH_MIN_SECONDS = 120
 PUBLISH_MAX_SECONDS = 300
