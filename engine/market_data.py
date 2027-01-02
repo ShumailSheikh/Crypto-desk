@@ -26,7 +26,7 @@ GT_MAX_CALLS_PER_MIN = int(os.environ.get("PAPER_DESK_GT_PER_MIN", str(_default_
 GT_OHLCV_RESERVE = int(os.environ.get("PAPER_DESK_GT_OHLCV_RESERVE", "10"))
 DEX_MAX_CALLS_PER_MIN = int(os.environ.get("PAPER_DESK_DEX_PER_MIN", "40"))
 RUG_MAX_CALLS_PER_MIN = int(os.environ.get("PAPER_DESK_RUG_PER_MIN", "20"))
-HTTP_BUDGET_SEC = float(os.environ.get("PAPER_DESK_HTTP_BUDGET_SEC", "150"))
+HTTP_BUDGET_SEC = float(os.environ.get("PAPER_DESK_HTTP_BUDGET_SEC", "200"))
 # Non-priority scan calls stop this many seconds before the cycle budget ends.
 SCREEN_RESERVE_SEC = float(os.environ.get("PAPER_DESK_SCREEN_RESERVE_SEC", "55"))
 CACHE_TTL_SEC = float(os.environ.get("PAPER_DESK_CACHE_TTL_SEC", "150"))
@@ -39,6 +39,8 @@ _DEX_CALL_TIMES: list[float] = []
 _RUG_CALL_TIMES: list[float] = []
 _PRIORITY = False
 _CYCLE_STARTED = time.monotonic()
+_LAST_HTTP_STATUS: dict[str, int] = {}
+OHLCV_CACHE_TTL_SEC = 20 * 60.0
 _STATS = {
     "gt_calls": 0,
     "gt_cache_hits": 0,
@@ -74,8 +76,13 @@ def reset_cycle_market_state(*, keep_cache: bool = False) -> None:
             _CACHE.pop(key, None)
             _CACHE_AT.pop(key, None)
     else:
+        # Keep candle series across entry cycles. A pool's 15m bars do not need a full refetch every screen.
+        keep = {key: _CACHE[key] for key in list(_CACHE) if key.startswith("gt-ohlcv:") or "/ohlcv/" in key}
+        keep_at = {key: _CACHE_AT[key] for key in keep if key in _CACHE_AT}
         _CACHE.clear()
         _CACHE_AT.clear()
+        _CACHE.update(keep)
+        _CACHE_AT.update(keep_at)
     _CYCLE_STARTED = now
     set_request_priority(False)
     _STATS.update({
@@ -100,6 +107,8 @@ def _empty_ohlcv(url: str, payload: Any) -> bool:
 def _ttl_for(key: str) -> float:
     if "rugcheck.xyz" in key:
         return RUG_CACHE_TTL_SEC
+    if key.startswith("gt-ohlcv:") or "/ohlcv/" in key:
+        return OHLCV_CACHE_TTL_SEC
     return CACHE_TTL_SEC
 
 
@@ -242,11 +251,13 @@ def _http_get_json(url: str, timeout: float = 15.0, retries: int = 2) -> Optiona
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 raw = resp.read().decode("utf-8", "replace")
                 payload = json.loads(raw)
+                _LAST_HTTP_STATUS[url] = int(getattr(resp, "status", 200) or 200)
                 if not _empty_ohlcv(url, payload):
                     _cache_put(url, payload)
                 return payload
         except urllib.error.HTTPError as e:
             last_err = e
+            _LAST_HTTP_STATUS[url] = int(e.code)
             retry_after = e.headers.get("Retry-After") if e.headers else None
             log.warning("HTTP %s for %s (attempt %s/%s)", e.code, url, attempt + 1, retries + 1)
             if e.code == 429:
@@ -417,6 +428,89 @@ def fetch_gt_pool(pool_address: str) -> Optional[dict[str, Any]]:
     return parsed
 
 
+def _load_ohlcv_db(pool_address: str, aggregate: int, timeframe: str) -> list[dict[str, Any]]:
+    try:
+        from .config import DB_PATH
+        from .db import get_conn
+        if not DB_PATH.exists():
+            return []
+        conn = get_conn()
+        try:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS ohlcv_cache (
+                    pool_address TEXT NOT NULL,
+                    timeframe TEXT NOT NULL,
+                    aggregate INTEGER NOT NULL,
+                    candles_json TEXT NOT NULL,
+                    updated_at REAL NOT NULL,
+                    PRIMARY KEY (pool_address, timeframe, aggregate)
+                )
+                """
+            )
+            row = conn.execute(
+                "SELECT candles_json, updated_at FROM ohlcv_cache WHERE pool_address = ? AND timeframe = ? AND aggregate = ?",
+                (pool_address, timeframe, aggregate),
+            ).fetchone()
+        finally:
+            conn.close()
+        if not row or time.time() - float(row["updated_at"]) > OHLCV_CACHE_TTL_SEC:
+            return []
+        payload = json.loads(row["candles_json"])
+        return payload if isinstance(payload, list) else []
+    except Exception:
+        return []
+
+
+def flush_ohlcv_cache(conn: Any) -> None:
+    """Write cached candles with the cycle connection so a second writer cannot lock the desk DB."""
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS ohlcv_cache (
+            pool_address TEXT NOT NULL,
+            timeframe TEXT NOT NULL,
+            aggregate INTEGER NOT NULL,
+            candles_json TEXT NOT NULL,
+            updated_at REAL NOT NULL,
+            PRIMARY KEY (pool_address, timeframe, aggregate)
+        )
+        """
+    )
+    now = time.time()
+    for key, value in list(_CACHE.items()):
+        if not key.startswith("gt-ohlcv:") or not isinstance(value, tuple) or len(value) != 2:
+            continue
+        candles = value[1]
+        if not isinstance(candles, list) or not candles:
+            continue
+        _, pool_address, timeframe, aggregate = key.split(":", 3)
+        conn.execute(
+            """
+            INSERT INTO ohlcv_cache (pool_address, timeframe, aggregate, candles_json, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(pool_address, timeframe, aggregate) DO UPDATE SET
+                candles_json = excluded.candles_json,
+                updated_at = excluded.updated_at
+            """,
+            (pool_address, timeframe, int(aggregate), json.dumps(candles[-80:], separators=(",", ":")), now),
+        )
+
+
+def last_ohlcv_status(pool_address: str, aggregate: int = 15, timeframe: str = "minute") -> int:
+    for url, status in _LAST_HTTP_STATUS.items():
+        if f"/pools/{pool_address}/ohlcv/{timeframe}" in url and f"aggregate={aggregate}" in url:
+            return int(status)
+    return 0
+
+
+def _merge_candles(old: list[dict[str, Any]], new: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    by_ts = {int(c["ts"]): c for c in old}
+    for candle in new:
+        by_ts[int(candle["ts"])] = candle
+    merged = [by_ts[ts] for ts in sorted(by_ts)]
+    return merged[-limit:] if limit > 0 else merged
+
+
 def fetch_gt_ohlcv(
     pool_address: str, aggregate: int = 15, limit: int = 40, timeframe: str = "minute"
 ) -> Optional[list[dict[str, Any]]]:
@@ -427,19 +521,30 @@ def fetch_gt_ohlcv(
     """
     cache_key = f"gt-ohlcv:{pool_address}:{timeframe}:{aggregate}"
     cached = _cache_get(cache_key)
-    if isinstance(cached, tuple) and len(cached) == 2:
-        cached_limit, cached_candles = cached
-        if isinstance(cached_candles, list) and int(cached_limit) >= int(limit):
-            _STATS["gt_cache_hits"] += 1
-            return cached_candles[-limit:] if limit > 0 else list(cached_candles)
+    cached_candles: list[dict[str, Any]] = []
+    if isinstance(cached, tuple) and len(cached) == 2 and isinstance(cached[1], list):
+        cached_candles = list(cached[1])
+    if not cached_candles:
+        cached_candles = _load_ohlcv_db(pool_address, aggregate, timeframe)
+    newest = int(cached_candles[-1]["ts"]) if cached_candles else 0
+    bar_sec = aggregate * 60 if timeframe == "minute" else aggregate * 3600
+    # Reuse the series until the current bar can have closed. Then fetch only the newest bars.
+    if len(cached_candles) >= min(limit, 6) and newest and time.time() < newest + bar_sec:
+        _STATS["gt_cache_hits"] += 1
+        _cache_put(cache_key, (max(limit, len(cached_candles)), cached_candles))
+        return cached_candles[-limit:] if limit > 0 else cached_candles
 
+    fetch_limit = 4 if len(cached_candles) >= 6 else limit
     url = (
         f"https://api.geckoterminal.com/api/v2/networks/solana/pools/{pool_address}/ohlcv/{timeframe}"
-        f"?aggregate={aggregate}&limit={limit}&currency=usd&token=base"
+        f"?aggregate={aggregate}&limit={fetch_limit}&currency=usd&token=base"
     )
     data = _http_get_json(url)
     if not data or not isinstance(data, dict):
         log.warning("GeckoTerminal OHLCV unavailable: %s %s/%s", pool_address, aggregate, timeframe)
+        if cached_candles:
+            _STATS["gt_cache_hits"] += 1
+            return cached_candles[-limit:] if limit > 0 else cached_candles
         return None
     attrs = (data.get("data") or {}).get("attributes")
     if not isinstance(attrs, dict) or not isinstance(attrs.get("ohlcv_list"), list):
@@ -460,9 +565,13 @@ def fetch_gt_ohlcv(
     candles.sort(key=lambda x: x["ts"])
     if not candles:
         log.warning("GeckoTerminal OHLCV empty: %s %s/%s", pool_address, aggregate, timeframe)
+        if cached_candles:
+            return cached_candles[-limit:] if limit > 0 else cached_candles
         return []
-    _cache_put(cache_key, (limit, candles))
-    return candles
+    if cached_candles:
+        candles = _merge_candles(cached_candles, candles, max(limit, len(cached_candles)))
+    _cache_put(cache_key, (max(limit, len(candles)), candles))
+    return candles[-limit:] if limit > 0 else candles
 
 
 def fetch_gt_ohlcv_15m(pool_address: str, limit: int = 40) -> list[dict[str, Any]]:

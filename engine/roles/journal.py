@@ -279,6 +279,16 @@ def write_journal_and_snapshot(
         "roles": roles_out,
         "equityCurve": equity_curve,
         "activityLog": activity_log,
+        "candleHealth": [
+            {
+                "symbol": item["pool"].get("symbol") or "",
+                "bars": len(item["signal"].get("candles") or []),
+                "aggregate": int(item["signal"].get("aggregate") or 0),
+                "source": item["signal"].get("source") or "",
+                "httpStatus": int(item["signal"].get("httpStatus") or 0),
+            }
+            for item in evaluated[:10]
+        ],
         "missedMovers": missed_movers_for_snapshot(conn),
         "smartMoney": smart_money or {
             "updatedAtCt": format_ct(now_iso),
@@ -332,6 +342,7 @@ def stabilize_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
     if isinstance(missed, dict):
         missed["top"] = missed.get("top", [])[:5]
         missed.pop("scanned", None)
+    snap["candleHealth"] = snap.get("candleHealth", [])[:10]
     snap["focusedToken"]["candles"] = snap["focusedToken"].get("candles", [])[-32:]
     snap["focusedToken"]["recentTrades"] = snap["focusedToken"].get("recentTrades", [])[:12]
     size = lambda: len(json.dumps(snap, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
