@@ -3,6 +3,7 @@ import sqlite3
 from typing import Any, Optional
 
 from ..db import log_activity, log_role_decision
+from ..learning import entry_block_reason
 
 
 def run_chief_decision(
@@ -24,6 +25,10 @@ def run_chief_decision(
         if item["whale"]["dumping"]:
             continue
         if item["signal"]["action"] != "BUY":
+            continue
+        mint = item["pool"].get("token_mint") or ""
+        symbol = item["pool"].get("symbol") or mint[:6]
+        if entry_block_reason(conn, mint, symbol):
             continue
         combined = item["signal"]["score"] + item["whale"]["score_bonus"]
         item["combined_score"] = combined

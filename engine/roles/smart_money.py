@@ -13,7 +13,7 @@ import urllib.request
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from ..config import BASE_DIR
+from ..config import BASE_DIR, MIN_SMART_BUY_USD
 from ..db import format_ct, log_activity, log_role_decision, utc_now_iso
 from ..market_data import fetch_rugcheck_report
 
@@ -144,39 +144,6 @@ def _account_keys(tx: dict[str, Any]) -> list[str]:
     return out
 
 
-def _fee_payer_spend_sol(tx: dict[str, Any]) -> float:
-    """SOL the fee payer spent beyond the network fee."""
-    meta = tx.get("meta") or {}
-    keys = _account_keys(tx)
-    pre = meta.get("preBalances") or []
-    post = meta.get("postBalances") or []
-    if not keys or not pre or not post:
-        return 0.0
-    fee_sol = int(meta.get("fee") or 0) / 1_000_000_000
-    spent = (int(pre[0]) - int(post[0])) / 1_000_000_000 - fee_sol
-    return spent if spent > 0 else 0.0
-
-
-def _any_cash_decrease(meta: dict[str, Any]) -> bool:
-    """True when any account's USDC, USDT, or wrapped SOL balance fell."""
-    pre_rows = meta.get("preTokenBalances") or []
-    post_rows = meta.get("postTokenBalances") or []
-    pre: dict[tuple[str, str], float] = {}
-    post: dict[tuple[str, str], float] = {}
-    for row in pre_rows:
-        mint = str(row.get("mint") or "")
-        if mint in CASH_MINTS:
-            pre[(str(row.get("owner") or ""), mint)] = _token_amount(row)
-    for row in post_rows:
-        mint = str(row.get("mint") or "")
-        if mint in CASH_MINTS:
-            post[(str(row.get("owner") or ""), mint)] = _token_amount(row)
-    for key, amount in pre.items():
-        if post.get(key, 0.0) < amount - 0.00001:
-            return True
-    return False
-
-
 def detect_buys(tx: dict[str, Any], wallet: str, sol_usd: float = 0.0) -> list[dict[str, Any]]:
     """Return token buys: an SPL balance rose while SOL or USDC fell."""
     if not tx or not wallet:
@@ -216,9 +183,10 @@ def detect_buys(tx: dict[str, Any], wallet: str, sol_usd: float = 0.0) -> list[d
     spent_usdc = usdc_delta < -0.01
     spent_sol = sol_delta < -0.00001
     spent_wsol = wsol_delta < -0.00001
-    payer_spend_sol = _fee_payer_spend_sol(tx)
-    other_cash_out = _any_cash_decrease(meta)
-    if not (spent_usdc or spent_sol or spent_wsol or payer_spend_sol > 0.00001 or other_cash_out):
+    # A receipt counts only when this wallet paid. Fee-payer spend and other
+    # accounts' cash moves are transfers or airdrops, and they were stored as $0
+    # or a few cents after being priced from someone else's SOL.
+    if not (spent_usdc or spent_sol or spent_wsol):
         return []
 
     if spent_usdc:
@@ -227,10 +195,10 @@ def detect_buys(tx: dict[str, Any], wallet: str, sol_usd: float = 0.0) -> list[d
         spend_usd = abs(sol_delta) * sol_usd
     elif spent_wsol and sol_usd > 0:
         spend_usd = abs(wsol_delta) * sol_usd
-    elif payer_spend_sol > 0 and sol_usd > 0:
-        spend_usd = payer_spend_sol * sol_usd
     else:
         spend_usd = 0.0
+    if spend_usd < MIN_SMART_BUY_USD:
+        return []
     share = spend_usd / len(increased)
     block_time = tx.get("blockTime")
     bought_at = (
@@ -265,6 +233,8 @@ def aggregate_flags(buys: list[dict[str, Any]], now_ts: Optional[float] = None) 
         except ValueError:
             continue
         if ts < cutoff:
+            continue
+        if float(buy.get("usd") or 0.0) < MIN_SMART_BUY_USD:
             continue
         mint = str(buy.get("mint") or "")
         wallet = str(buy.get("wallet") or "")
@@ -578,10 +548,11 @@ def run_smart_money(conn: sqlite3.Connection, cycle_id: str) -> dict[str, Any]:
             """
             SELECT handle, symbol, mint, usd, bought_at
             FROM smart_buys
+            WHERE usd >= ?
             ORDER BY bought_at DESC
             LIMIT ?
             """,
-            (MAX_RECENT_BUYS,),
+            (MIN_SMART_BUY_USD, MAX_RECENT_BUYS),
         ).fetchall()
         recent = [
             {

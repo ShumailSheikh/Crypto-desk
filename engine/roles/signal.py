@@ -166,7 +166,15 @@ def run_signal_check(conn: sqlite3.Connection, cycle_id: str, pool: dict[str, An
         notes.append("smart-money boost")
 
     score = max(0, min(100, score))
-    action = "BUY" if (score >= SIGNAL_MIN_SCORE and buy_ratio_1h >= SIGNAL_MIN_BUY_RATIO_1H and last_bar_chg >= drop_limit) else "WAIT"
+    # Boosts only add score. They cannot waive momentum, trend, buy-flow, or the last-bar drop.
+    momentum_ok = SIGNAL_MIN_1H_CHANGE_PCT <= chg_1h <= SIGNAL_MAX_1H_CHANGE_PCT
+    action = "BUY" if (
+        score >= SIGNAL_MIN_SCORE
+        and buy_ratio_1h >= SIGNAL_MIN_BUY_RATIO_1H
+        and last_bar_chg >= drop_limit
+        and momentum_ok
+        and above_sma6
+    ) else "WAIT"
 
     summary = f"{symbol}: {action} (score {score}/100) — {', '.join(notes)}."
     details = {
