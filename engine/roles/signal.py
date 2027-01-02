@@ -3,11 +3,17 @@ import sqlite3
 from typing import Any
 
 from ..config import (
+    HYPE_ACCEL_POINTS,
+    HYPE_BOOST_POINTS,
+    HYPE_SIGNAL_ENABLED,
+    HYPE_TRENDING_POINTS,
     SIGNAL_MAX_1H_CHANGE_PCT,
     SIGNAL_MAX_LAST_BAR_DROP_PCT,
     SIGNAL_MIN_1H_CHANGE_PCT,
     SIGNAL_MIN_BUY_RATIO_1H,
     SIGNAL_MIN_SCORE,
+    SMART_BOOST_POINTS,
+    SMART_MONEY_ENTRY_BOOST,
 )
 from ..db import log_activity, log_role_decision
 from ..market_data import fetch_gt_ohlcv_15m
@@ -72,6 +78,24 @@ def run_signal_check(conn: sqlite3.Connection, cycle_id: str, pool: dict[str, An
     else:
         score -= 20
         notes.append(f"sharp 15m drop {last_bar_chg:+.1f}%")
+
+    if HYPE_SIGNAL_ENABLED:
+        if pool.get("dexscreener_boosted"):
+            score += HYPE_BOOST_POINTS
+            notes.append("DexScreener boost")
+        rank = int(pool.get("trending_rank") or 0)
+        if 1 <= rank <= 20:
+            score += HYPE_TRENDING_POINTS
+            notes.append(f"trending #{rank}")
+        buys_m15 = int(pool.get("buys_m15") or 0)
+        expected = max(1.0, buys_1h / 4.0)
+        if buys_m15 >= expected * 1.4 and buys_m15 >= 8:
+            score += HYPE_ACCEL_POINTS
+            notes.append(f"buy accel {buys_m15} in 15m")
+
+    if SMART_MONEY_ENTRY_BOOST and pool.get("smart_boost"):
+        score += SMART_BOOST_POINTS
+        notes.append("smart-money boost")
 
     score = max(0, min(100, score))
     action = "BUY" if (score >= SIGNAL_MIN_SCORE and buy_ratio_1h >= SIGNAL_MIN_BUY_RATIO_1H and last_bar_chg >= SIGNAL_MAX_LAST_BAR_DROP_PCT) else "WAIT"

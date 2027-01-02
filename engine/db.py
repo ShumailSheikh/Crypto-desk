@@ -4,7 +4,14 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from .config import CT_TZ, DB_PATH, STARTING_BALANCE_USD, STATE_DIR
+from .config import (
+    ACCOUNT_EPOCH,
+    CT_TZ,
+    DB_PATH,
+    EPOCH_RESET_ENABLED,
+    STARTING_BALANCE_USD,
+    STATE_DIR,
+)
 
 
 def utc_now_iso() -> str:
@@ -50,7 +57,8 @@ def init_db() -> None:
                 total_fees_usd REAL NOT NULL DEFAULT 0.0,
                 day_ct TEXT NOT NULL,
                 day_start_equity_usd REAL NOT NULL,
-                updated_at TEXT NOT NULL
+                updated_at TEXT NOT NULL,
+                epoch INTEGER NOT NULL DEFAULT 1
             );
 
             CREATE TABLE IF NOT EXISTS positions (
@@ -82,7 +90,8 @@ def init_db() -> None:
                 realized_pnl_usd REAL,
                 realized_pnl_pct REAL,
                 exit_reason TEXT,
-                entry_rationale TEXT
+                entry_rationale TEXT,
+                epoch INTEGER NOT NULL DEFAULT 1
             );
 
             CREATE TABLE IF NOT EXISTS role_decisions (
@@ -114,7 +123,8 @@ def init_db() -> None:
                 cash_usd REAL NOT NULL,
                 unrealized_pnl_usd REAL NOT NULL,
                 realized_pnl_usd REAL NOT NULL,
-                open_positions INTEGER NOT NULL
+                open_positions INTEGER NOT NULL,
+                epoch INTEGER NOT NULL DEFAULT 1
             );
 
             CREATE TABLE IF NOT EXISTS cycle_runs (
@@ -159,6 +169,12 @@ def init_db() -> None:
                 closed_at TEXT
             );
 
+            CREATE TABLE IF NOT EXISTS missed_movers_daily (
+                day_ct TEXT PRIMARY KEY,
+                summary_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS learning_stats (
                 scope TEXT NOT NULL,
                 bucket TEXT NOT NULL,
@@ -169,21 +185,92 @@ def init_db() -> None:
             );
             """
         )
+        _ensure_column(conn, "account", "epoch", "INTEGER NOT NULL DEFAULT 1")
+        _ensure_column(conn, "positions", "epoch", "INTEGER NOT NULL DEFAULT 1")
+        _ensure_column(conn, "equity_history", "epoch", "INTEGER NOT NULL DEFAULT 1")
         row = conn.execute("SELECT id FROM account WHERE id = 1").fetchone()
         if row is None:
             now = utc_now_iso()
+            epoch = ACCOUNT_EPOCH if EPOCH_RESET_ENABLED else 1
+            start = STARTING_BALANCE_USD if EPOCH_RESET_ENABLED else 100.0
             conn.execute(
                 """
                 INSERT INTO account (
                     id, starting_balance_usd, cash_usd, realized_pnl_usd,
-                    total_fees_usd, day_ct, day_start_equity_usd, updated_at
-                ) VALUES (1, ?, ?, 0.0, 0.0, ?, ?, ?)
+                    total_fees_usd, day_ct, day_start_equity_usd, updated_at, epoch
+                ) VALUES (1, ?, ?, 0.0, 0.0, ?, ?, ?, ?)
                 """,
-                (STARTING_BALANCE_USD, STARTING_BALANCE_USD, ct_date_str(), STARTING_BALANCE_USD, now),
+                (start, start, ct_date_str(), start, now, epoch),
             )
+        else:
+            maybe_start_epoch(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, decl: str) -> None:
+    cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+
+
+def current_epoch(conn: sqlite3.Connection) -> int:
+    row = conn.execute("SELECT epoch FROM account WHERE id = 1").fetchone()
+    if row is None:
+        return ACCOUNT_EPOCH if EPOCH_RESET_ENABLED else 1
+    try:
+        return int(row["epoch"] or 1)
+    except (KeyError, IndexError, TypeError):
+        return 1
+
+
+def maybe_start_epoch(conn: sqlite3.Connection) -> None:
+    """Archive the prior paper book and open a fresh epoch. Learning rows stay put."""
+    if not EPOCH_RESET_ENABLED:
+        return
+    acct = conn.execute("SELECT * FROM account WHERE id = 1").fetchone()
+    if acct is None:
+        return
+    epoch = 1
+    try:
+        epoch = int(acct["epoch"] or 1)
+    except (KeyError, IndexError, TypeError):
+        epoch = 1
+    if epoch >= ACCOUNT_EPOCH:
+        return
+    now = utc_now_iso()
+    conn.execute("UPDATE positions SET epoch = 1 WHERE epoch IS NULL OR epoch < 1")
+    conn.execute("UPDATE equity_history SET epoch = 1 WHERE epoch IS NULL OR epoch < 1")
+    # Close leftover opens on the old book without crediting the new cash balance.
+    conn.execute(
+        """
+        UPDATE positions SET
+            status = 'CLOSED',
+            closed_at = ?,
+            exit_reason = 'EPOCH_ARCHIVE',
+            proceeds_usd = COALESCE(proceeds_usd, 0),
+            realized_pnl_usd = COALESCE(realized_pnl_usd, 0),
+            realized_pnl_pct = COALESCE(realized_pnl_pct, 0)
+        WHERE status = 'OPEN' AND epoch < ?
+        """,
+        (now, ACCOUNT_EPOCH),
+    )
+    conn.execute(
+        """
+        UPDATE account SET
+            epoch = ?,
+            starting_balance_usd = ?,
+            cash_usd = ?,
+            realized_pnl_usd = 0.0,
+            total_fees_usd = 0.0,
+            day_ct = ?,
+            day_start_equity_usd = ?,
+            updated_at = ?
+        WHERE id = 1
+        """,
+        (ACCOUNT_EPOCH, STARTING_BALANCE_USD, STARTING_BALANCE_USD, ct_date_str(), STARTING_BALANCE_USD, now),
+    )
 
 
 def log_role_decision(

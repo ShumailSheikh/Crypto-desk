@@ -1,6 +1,6 @@
 {
-  "confirmedOn": "2026-12-31",
-  "note": "Solana wallets copied from fomoindex.xyz trader pages on 2026-12-31. fomoradar.io returned Cloudflare 526 during that check. Traders tagged source user-request are included by owner request and are not held to the 7d/30d rule. Other traders are included only when the page showed a 7d or 30d rank.",
+  "confirmedOn": "2027-01-01",
+  "note": "Solana wallets copied from public fomoindex.xyz trader pages on 2027-01-01. fomoradar.io returned Cloudflare 526. Only profiles that published a full Solana address are included. unipcs stays tagged user-request. Wallet mappings are the addresses those pages listed; they are not independently proven ownership.",
   "wallets": [
     {
       "handle": "unipcs",
@@ -139,6 +139,804 @@
       "sourceUrl": "https://fomoindex.xyz/trader/0xdetweiler",
       "confirmedOn": "2026-12-31",
       "boards": "7D #19"
+    },
+    {
+      "handle": "0xAvast",
+      "wallet": "8xL8S7P4QLdTGRquHas8NP5EVjp2qUGbmSgrkh97mvmq",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/0xAvast",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "moom123",
+      "wallet": "A6HYqFdq6LE2Y9iW7mUXNt7WNXt7JMmzgPtHqBE4XJ7N",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/moom123",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "rasmr",
+      "wallet": "9CNyLECt2j8tnDhqxtjYk5HUhZ2b8Nwnyb7sfYN7vND2",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/rasmr",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "NoGiOlMoKiNi",
+      "wallet": "5e8R87WwpvFj2VdbKvnGo48ZV8YPRhsgS5So4Ho6BcVw",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/NoGiOlMoKiNi",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "RugDalio",
+      "wallet": "Ak6gsstZwaRDYKnzdyNg2HvCXDFvv21afjVix9VGRMQv",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/RugDalio",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "AchillesOg",
+      "wallet": "J8shuHdHGnNEzjhUcvmmQuM9YDckRfhEsnj1DwFAF4x8",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/AchillesOg",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "SilkyAcuteStork",
+      "wallet": "4EZ5d2WwdM3eDeS7rVSr3Mn8PaixYuBiNFwq6nKFJcZg",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/SilkyAcuteStork",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "CropLord",
+      "wallet": "B4NsiEHo9gGM5BCWYHHyaCVAKwdyqMkuYWN5gG9fiyua",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/CropLord",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "ApBagz",
+      "wallet": "Dei5A9JuPVXPyDFepywnymusJ2f56vUYCydYCmHRxa4Y",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/ApBagz",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "trencHog8",
+      "wallet": "9QuHMjmYXxhqCPmNYnrjviD5SPNbFnXCt8SYDcZnhq8q",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/trencHog8",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "fmpumpguy",
+      "wallet": "DAejzMs5cUeCCENNvapy9KWFwzwegh7LvcgNkZ6hnf1y",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/fmpumpguy",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "rakxus_",
+      "wallet": "NUWYZJn99stonaLJQGgDnWZizhFzXoYL11RPmjDQV1w",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/rakxus_",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "CrudeStillGuan",
+      "wallet": "2TyGCFChYFqaXjniSbpn9ggvLhKZ2LfGwY5TwLzwx9mb",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/CrudeStillGuan",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "tb2figs",
+      "wallet": "858mUYBxTJcFxGjCzo4Tt3pkaJfYBXRyXsuykj2C1LsZ",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/tb2figs",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "inabval",
+      "wallet": "6kHQXvbmoVjUNT9GWTAoKZXHpE8F5rRVCYbx9sBme7B7",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/inabval",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "jaqs",
+      "wallet": "DPQXGSpn4NXJxUNRwzAJ84CuufM83mToiJseVwPRKL3u",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/jaqs",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "crustball",
+      "wallet": "5C4mCFTP6dfNEbEvPaQNhmhHsVxK9YXaJyqm632jGWVq",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/crustball",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "brokeSzn",
+      "wallet": "DeXdQ9HhUyaVQ3UaYeHXTtmHCMbw5B6fhGLHXudRGwji",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/brokeSzn",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "naeco",
+      "wallet": "2hHuxM1Zx6FqUYbTrZC7x6DQQsxviUS2YkJ6Mh7x4Hb7",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/naeco",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "carlwheezor",
+      "wallet": "ArNgsHnj485Qe8Y9YVbLL9Q4xmeejBxy4omdtpy5RRHU",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/carlwheezor",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "GuavaGuy2001",
+      "wallet": "C481ZKiw4TZGs4EjNkhm6TB7s17swzmqAmCcNm73vGnW",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/GuavaGuy2001",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "0xFalcs",
+      "wallet": "7JR6yU9GtRppGoU5kRRLjT9wWuSjHhZMEqqpNcTSwCCf",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/0xFalcs",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "Nomad89",
+      "wallet": "5EMxXQLdGuXEwuStgYcKsk7JAJpFiP9Xg3ZLkK4ooXCL",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/Nomad89",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "UPNEXT",
+      "wallet": "3VCx8WYeP6dmWaUgChyvNEqTqaCn9bNDsYBgBVbHTZ68",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/UPNEXT",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "CryptoTalkMan",
+      "wallet": "7jNRZuKsEXBEp8JSBbEKHsL42mw8WxveriEBthURg3oF",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/CryptoTalkMan",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "0xnobi",
+      "wallet": "7MjWHGVQNo9SAsAQqK2rAjoeCjefhwYQEy3UhggxakTU",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/0xnobi",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "the_trader__",
+      "wallet": "GDpqhJgwzg8zcoEmVvGDiVRVnaa797ryvPnNqQVBjQrN",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/the_trader__",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "Natan_benish",
+      "wallet": "DCeH3aCsstGUSxQqS72VBZwTydoor1nQ6dWaxrgGQk39",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/Natan_benish",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "andyfolio",
+      "wallet": "2V4hbeEZLd55bL4m1cqEmZagyUFL3JJDQXwhVvit9sQf",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/andyfolio",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "wwwwaaaaaaaa",
+      "wallet": "66XNFsN56bBFcVxgd2EBFsnA5kdiCP8WeVXjZRDdxrk9",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/wwwwaaaaaaaa",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "workethic",
+      "wallet": "EmZjHyv5twFhFRnh8KQ6vnr3sY5mDiDDK19z776kNdHg",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/workethic",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "CryptoKaleo",
+      "wallet": "D7RsPj1Hq8Xp619ZqCFQTCxNhQXas5N3KJSoEPkgUo3x",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/CryptoKaleo",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "cissy",
+      "wallet": "FJRnB2AFpQHbisFAVmKLHd2CEf9M2xS5LHpovKtnaTY7",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/cissy",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "DubaiChrono",
+      "wallet": "BNb1aZz8P4PjciLrWRsrTfZpYR8EC7WTFPF5HtsNhYPX",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/DubaiChrono",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "ThePumponomics",
+      "wallet": "3zs5nZyqTZmjvvaNTRnfNZyhNzuu7WW9BrJL31gGyPVY",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/ThePumponomics",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "Milliardi",
+      "wallet": "C4DKn6oqmJE8cZgPDU3X8N2S9MPFSjFSnUjv7WJCGxHh",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/Milliardi",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "tibbiracer",
+      "wallet": "9eeQ2gtHWJesWRbQWpiQM43RQny46TBC6qJrJFDL73BD",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/tibbiracer",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "minebuu",
+      "wallet": "9iThD4f9NFrfqcZGipAdQKWQsXShJEK3L9pr5rns22tp",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/minebuu",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "panceramic",
+      "wallet": "GRP6a4VV5F1EV2o8AfJDq9CC8SVeoNCmi7S94RKzkKCX",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/panceramic",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "deloochs",
+      "wallet": "5c5kodgefAon3aXY2eNFtMZWC4Vc7ftgdveQoFn5mSLZ",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/deloochs",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "airtightfish",
+      "wallet": "F1a7cR49s7VsKz8XGanFBfsbNE2M91hgKkkDhDjv44w6",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/airtightfish",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "0xlordy",
+      "wallet": "4GSQvNVkuGrAUp7HcHyJyKmjsnZ9GEq5oDrrEt6GkWaR",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/0xlordy",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "xbtDLN",
+      "wallet": "B4wHhJEGLDXv7oSzHvvDmYnxTmZyu9MEagYj7qDjGgz7",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/xbtDLN",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "pedrigavifrenki",
+      "wallet": "tAwv75TULEMoR5bU8sNgPrDM2d8gdagDUy4b3qo8VXY",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/pedrigavifrenki",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "erik7438",
+      "wallet": "6tN4BEHcYTFH6cCGQkAsMYCDf1CihSg1rjeu2pe88NWw",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/erik7438",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "Libre",
+      "wallet": "G2AB5HuTUkqRupqWKYfyzMhJHqxaE3TzRC7uHzMg4cDD",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/Libre",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "gen_wealth",
+      "wallet": "B3m8kKiZCSrxN1eA51qMLtz87E2vnW3zpsYac687fwSZ",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/gen_wealth",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "shillcapital",
+      "wallet": "6bxz5E93NJBXqubkT72nLzkkz9j2PMBbfPKi6qxGYXdW",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/shillcapital",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "g0at55",
+      "wallet": "Hshi57MoTifSji7jHYYpqXvtCSC8K7AQnVDKYCeFhM7R",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/g0at55",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "CryptoFrogCalls",
+      "wallet": "2hMPLU7DpJ2hwpuHRufVzwCK78fiokH9g7qqba3y3Ysv",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/CryptoFrogCalls",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "Mochicapital08",
+      "wallet": "FgJXjntZVVc78KdHkrsFFYZvXj7PhrHZrH9pqjQT92ix",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/Mochicapital08",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "KevinSusanto",
+      "wallet": "4zDQyN5EW33op7UN4Y2kAV6c1VMFqMJmVNsAJo8bzP41",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/KevinSusanto",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "Jeff___86",
+      "wallet": "GNK5wwYHzBUUpJPzPbZJ8owZVgEy6pmtfkd2QwM27PG6",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/Jeff___86",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "AviFelman",
+      "wallet": "BA3nKHc4DoSANRrx4FcCupExzs6cWzw1wkPpqjnqJaCN",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/AviFelman",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "RZDxbt",
+      "wallet": "5MfuqNSawthUL1qdJJTN8DauQvJYSUkuuZuySXuVc6Tz",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/RZDxbt",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "TheOnlyOMP",
+      "wallet": "49MHZz9c1mE1ePTcLxBWPjf7KKzt3Ntd25JnspKvV8vL",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/TheOnlyOMP",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "Kaaox",
+      "wallet": "3JPXraJd7E5t9SRA9j3PKuDpckXs1M8mZzRN8WX7BxP4",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/Kaaox",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "SantyGzzSol",
+      "wallet": "2bnLuHiNUpiPqvcBsyKtc69Sos8tpDFDMxw74c88XHon",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/SantyGzzSol",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "0xHT",
+      "wallet": "GkEg3cEW2V1RmvuM2CuhJGJmgBRbyyC5dNvBt5KGuxPy",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/0xHT",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "RuneCrypto_",
+      "wallet": "3CPHk5b7SRvAsTsocehAu1bA5YKMXJYMr3qc2SuMFkWY",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/RuneCrypto_",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "Jpbadagg",
+      "wallet": "FJfUxf6diCUj9ky2ksA4DLQgbGRWGaYJcgZ2Yrd72xTq",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/Jpbadagg",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "copypros",
+      "wallet": "J22x53YqSnrdmjW5MP64rzMR9oFm5UsACzdeTzL38VM",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/copypros",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "Evan_ss6",
+      "wallet": "959oeRTZCLdVrRxJr8sJ1eGPww6g4YjdwRTE84rmdwmG",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/Evan_ss6",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "buggyllama",
+      "wallet": "DPAghrNgkW4m5HMBL3kVsiCm9ywhrBtCutc6tSSvicx8",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/buggyllama",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "3ethtomoon",
+      "wallet": "H8uUf8eTNshEy4bS7AKi7Wn2LikgkwQaSEn6ypdweFxm",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/3ethtomoon",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "its_phobia",
+      "wallet": "5S8izhtVDvrr25hHWWnrhQNDBJscmUhXfH1K2xUSMF6G",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/its_phobia",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "RedCorvette",
+      "wallet": "FchhBNr14ih7rZrzr2QDSTKmxbiNoW9aX8gbXC4CcyM5",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/RedCorvette",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "icoroots",
+      "wallet": "2bRQ692X8QDPmSWLNmNFHYzfY3hmiqHYffdD75XxFiT4",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/icoroots",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "LY10mus",
+      "wallet": "Hm1qfSYdCGBm2487kL2G4PgppFkRNgMaPiwr7LjcvVgD",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/LY10mus",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "mercy",
+      "wallet": "9GSA2KfhpuCmbArKYBVCyrJHYHPqTAGZNy3eXMmtUJWk",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/mercy",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "moonboy666___",
+      "wallet": "8bXzTJq3sNkzD8T1mXVCaMvg1D3CL1heYJBgSPM8WVow",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/moonboy666___",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "inyourwalls",
+      "wallet": "CBKJmhjDp7mxBYGAFWxCaPjD2BSJWpb4nQqnLd7rhSaM",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/inyourwalls",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "niuniu255431",
+      "wallet": "4GELppbfrevo3eQ8nAywmN2irRrCeGTSmQ19vwzyTS8P",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/niuniu255431",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "sheepamongwolves",
+      "wallet": "3zufTvMinxWrAgupp28TeeAdw3bJFBMXN32VneWPhd9f",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/sheepamongwolves",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "ColossalResurrection",
+      "wallet": "3CsSwbDLMKq38AQe5iiVA7AinC8DET6vCH1CaKcKP2vC",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/ColossalResurrection",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "MINHxDYNASTY",
+      "wallet": "3WxibuvNHxSfMY5mBXfzqmbA3svtKpWBUtCqan33PxJS",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/MINHxDYNASTY",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "bigwarzeth",
+      "wallet": "FRT8YuLJ9q8PPX2o4RUiJ9hWL427hNmMJ2M6JdgGgzwK",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/bigwarzeth",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "Befbunny",
+      "wallet": "Hko1jnxn82c7fFt31JcNGunp8LeHJfEFEKQ7psyeHWJz",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/Befbunny",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "bronbroncore",
+      "wallet": "2EJPiGHWCddwUnoWoRHD3dfycjQwDV9iQceshn2HDpht",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/bronbroncore",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "0xangeryy",
+      "wallet": "9MtT6j8yNyiHucYMoLDaafpFD2ErrqEnWJLrTbGUxXbE",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/0xangeryy",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "niyedie",
+      "wallet": "9ab9J1hMmkgvNUpNHfNh85qrtYHAiEujyfYb2xSJhiFr",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/niyedie",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "VAITOMARNOCUPIRANHAAA",
+      "wallet": "9EN435pTQT8ERkaksvXNEkBNxTYGcwni3AHf3BV39vW6",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/VAITOMARNOCUPIRANHAAA",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "SOL589",
+      "wallet": "3SW1va94ZdQGyRVW7hUFj9Mt3BX3KvqCPo42zZDSApFC",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/SOL589",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "pckiller",
+      "wallet": "ELrgo4H1iaA9QPWiJybkr5GiSSqg93VeDqZ1mrV3Vr6H",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/pckiller",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "jarjani",
+      "wallet": "6cbzf8aQQM8woSmJ42DyEXxWvfbU2zuJZuB8yFkJKNy",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/jarjani",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "snail123x",
+      "wallet": "9yJeZaUjuNWM1p8EuJtuX5jP5Mew5pnqX6tDkcHzMR8Y",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/snail123x",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "DONBAGS",
+      "wallet": "CGJfygZNh1jQqcrXJXRub1TNVt3FyMhG8n9y6v6fJ98d",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/DONBAGS",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "Bullieve",
+      "wallet": "49Rnnt3QEKQW5pFzyasESQcXYsj6jv7L8tYcVxRknNwg",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/Bullieve",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "shootingguard",
+      "wallet": "EQzKEoRW2QEt2Y98jrpioq6DojKSg54EimMYy958otsR",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/shootingguard",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "staticc",
+      "wallet": "CvKaKy8krzsnH6T6wUzhxfJCjLmBmpiWXB6zuNkWmj7Z",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/staticc",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "672672",
+      "wallet": "BT9BSFGMsHuovNnmLQXsHbhkywiKGHgjBeNZ3skkw7mX",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/672672",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "GenerationalFumbler",
+      "wallet": "Gxir4qAwqMh96gUskLkAct3fmWpdDDuwFHfwThPLofoV",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/GenerationalFumbler",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "MikasaAckerman",
+      "wallet": "2EiwKH9zBo2DjZrxF4BDZZgsW5qMpnKMSRqYarnCDWDM",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/MikasaAckerman",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "trenches_eth",
+      "wallet": "SoREJz7BSYAjMjcmyU2FUhaREkBmYMKW41N2eHk5GpD",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/trenches_eth",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "frankdegods",
+      "wallet": "498g1rVnFcnjBjpfw1xyqA1WvgQXUU8RWuELjxkjAayQ",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/frankdegods",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "change",
+      "wallet": "J9WiAZKf8JnCkHFL8fLCCXdEgdoLjLRqU2EGsDjdqYga",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/change",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "frogmanhaha",
+      "wallet": "9wMSNoA7TzhwUjqsACVGEvzAxAibCHnsZTgXEAGov8zQ",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/frogmanhaha",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "bigbabba",
+      "wallet": "mDR91ufq4S2uSHa9E2PYL7xg4LwcQXaQFP7YK864a1z",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/bigbabba",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "397397",
+      "wallet": "5dB6rj9CoXMLQCAymoC5UXCb1LtFjbM5rbut3MNuj9Q",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/397397",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "kyle",
+      "wallet": "EJ1izM56eBS5baVLk7Q4iaQvsgCPa3W5bZgc44wwHz8U",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/kyle",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "cosby",
+      "wallet": "HmLwYRdPE3QsSexagobJdjxcWFZgqrSXtsQUrRZLWqnB",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/cosby",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "quanterty",
+      "wallet": "8f39XhhZoRD8sYb6K5K9N7iSHXkL7BDmFFQNDF3TtsEr",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/quanterty",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "visi235",
+      "wallet": "4JafciCHuforHqeWqBhK36DMCGbjbMMZRkvZKis74c4s",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/visi235",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "justtesting",
+      "wallet": "FBqEkbfAFxAAGfSCZtxPQThomADu6qf1nd41Ao1E3xkH",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/justtesting",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "lordarbiter",
+      "wallet": "9EhcDGGJ6NpetxNumZKwD1o1kuHBwvfNGKrmS6zekP7C",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/lordarbiter",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "end837",
+      "wallet": "5DBkonys2H4qHr5x9CCeXPLSWEFbnnLFP1RdfxjJgzvy",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/end837",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "samisa_btc",
+      "wallet": "FS6zZg5zHTfwhwdqWBx7tmhZFmVnU8fAu9TYBFYoMGBg",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/samisa_btc",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "0xlingard",
+      "wallet": "B9FJomxFnA5WauXkJdh4GBke3NAaGnC8nwEEW6sEGQ7y",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/0xlingard",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "notanicecat69",
+      "wallet": "7iPPqPyrqcmfenRs4xZ72ab4pyuUofXB5YaQB83WJmT9",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/notanicecat69",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "cardinalsaint2",
+      "wallet": "HYh78tNpGBUcxoHgPU9v7VeP2wqSbkapuTzrfYHjfyLo",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/cardinalsaint2",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "dreamloaderxo",
+      "wallet": "4KFjw2xfH4cXJJKjG1jDZRNphctZPMoFz3K6r3bAVtmD",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/dreamloaderxo",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "exacttalltakin",
+      "wallet": "AGdtsMmphhymH5wYW3dWKSkAxpLYRrNDCTFAfuq8ii9v",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/exacttalltakin",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "chubbi230",
+      "wallet": "31nAKhDacwtF7WJAfpNBY5yziuboox6zcLhdmMRTNdyW",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/chubbi230",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
+    },
+    {
+      "handle": "mrfernando88",
+      "wallet": "AUYLj5kLGUadmhn8kM91KnTJYfHiXGzcQ7TViP8uLLQv",
+      "sourceUrl": "https://fomoindex.xyz/en/trader/mrfernando88",
+      "confirmedOn": "2027-01-01",
+      "boards": "linked wallet on fomoindex profile"
     }
   ]
 }

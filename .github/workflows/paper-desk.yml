@@ -2,7 +2,7 @@ name: paper-desk
 
 on:
   schedule:
-    # Backup only. GitHub cron is UTC and has been unreliable for this repo.
+    # Backup only. The loop itself cycles about every 2 minutes until 2027-01-16 00:00 CT.
     - cron: "*/15 * * * *"
   workflow_dispatch:
   push:

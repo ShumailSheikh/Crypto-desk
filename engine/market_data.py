@@ -13,22 +13,83 @@ log = logging.getLogger("paper_desk.market")
 
 UA = "SolanaPaperDesk/1.0 (+simulated-only)"
 GT_HOST = "api.geckoterminal.com"
-GT_MAX_CALLS_PER_MIN = int(os.environ.get("PAPER_DESK_GT_PER_MIN", "9"))
-HTTP_BUDGET_SEC = float(os.environ.get("PAPER_DESK_HTTP_BUDGET_SEC", "160"))
+def _default_gt_per_min() -> int:
+    try:
+        from .config import FAST_CYCLES_ENABLED
+        return 24 if FAST_CYCLES_ENABLED else 9
+    except Exception:
+        return 9
+
+
+GT_MAX_CALLS_PER_MIN = int(os.environ.get("PAPER_DESK_GT_PER_MIN", str(_default_gt_per_min())))
+HTTP_BUDGET_SEC = float(os.environ.get("PAPER_DESK_HTTP_BUDGET_SEC", "105"))
+CACHE_TTL_SEC = float(os.environ.get("PAPER_DESK_CACHE_TTL_SEC", "150"))
+RUG_CACHE_TTL_SEC = 600.0
 
 _CACHE: dict[str, Any] = {}
+_CACHE_AT: dict[str, float] = {}
 _GT_CALL_TIMES: list[float] = []
 _CYCLE_STARTED = time.monotonic()
-_STATS = {"gt_calls": 0, "gt_cache_hits": 0, "failures": 0, "waits": 0}
+_STATS = {
+    "gt_calls": 0,
+    "gt_cache_hits": 0,
+    "dexscreener_calls": 0,
+    "rugcheck_calls": 0,
+    "http_429": 0,
+    "failures": 0,
+    "waits": 0,
+}
 
 
-def reset_cycle_market_state() -> None:
-    """Clear the in-cycle cache and rate-limit window at the start of a desk cycle."""
+def reset_cycle_market_state(*, keep_cache: bool = False) -> None:
+    """Reset per-cycle counters and the HTTP budget clock.
+
+    Exit polls pass keep_cache=True so a pool price fetched seconds earlier is reused.
+    """
     global _CYCLE_STARTED
-    _CACHE.clear()
-    _GT_CALL_TIMES.clear()
-    _CYCLE_STARTED = time.monotonic()
-    _STATS.update({"gt_calls": 0, "gt_cache_hits": 0, "failures": 0, "waits": 0})
+    now = time.monotonic()
+    if keep_cache:
+        stale = [key for key, stamped in list(_CACHE_AT.items()) if now - stamped > _ttl_for(key)]
+        for key in stale:
+            _CACHE.pop(key, None)
+            _CACHE_AT.pop(key, None)
+    else:
+        _CACHE.clear()
+        _CACHE_AT.clear()
+    _CYCLE_STARTED = now
+    _STATS.update({
+        "gt_calls": 0,
+        "gt_cache_hits": 0,
+        "dexscreener_calls": 0,
+        "rugcheck_calls": 0,
+        "http_429": 0,
+        "failures": 0,
+        "waits": 0,
+    })
+
+
+def _ttl_for(key: str) -> float:
+    if "rugcheck.xyz" in key:
+        return RUG_CACHE_TTL_SEC
+    return CACHE_TTL_SEC
+
+
+def _cache_get(key: str) -> Any:
+    if key not in _CACHE:
+        return None
+    stamped = _CACHE_AT.get(key)
+    if stamped is None:
+        return _CACHE[key]
+    if time.monotonic() - stamped > _ttl_for(key):
+        _CACHE.pop(key, None)
+        _CACHE_AT.pop(key, None)
+        return None
+    return _CACHE[key]
+
+
+def _cache_put(key: str, value: Any) -> None:
+    _CACHE[key] = value
+    _CACHE_AT[key] = time.monotonic()
 
 
 def market_stats() -> dict[str, int]:
@@ -93,10 +154,11 @@ def _sleep_with_budget(seconds: float, url: str, reason: str) -> bool:
 
 
 def _http_get_json(url: str, timeout: float = 15.0, retries: int = 2) -> Optional[Any]:
-    if url in _CACHE:
+    cached = _cache_get(url)
+    if cached is not None:
         if _is_geckoterminal(url):
             _STATS["gt_cache_hits"] += 1
-        return _CACHE[url]
+        return cached
 
     last_err: Optional[Exception] = None
     for attempt in range(retries + 1):
@@ -106,6 +168,10 @@ def _http_get_json(url: str, timeout: float = 15.0, retries: int = 2) -> Optiona
             return None
         if not _throttle_geckoterminal(url):
             return None
+        if "api.dexscreener.com" in url:
+            _STATS["dexscreener_calls"] += 1
+        elif "api.rugcheck.xyz" in url:
+            _STATS["rugcheck_calls"] += 1
         req = urllib.request.Request(
             url,
             headers={"User-Agent": UA, "Accept": "application/json"},
@@ -114,21 +180,23 @@ def _http_get_json(url: str, timeout: float = 15.0, retries: int = 2) -> Optiona
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 raw = resp.read().decode("utf-8", "replace")
                 payload = json.loads(raw)
-                _CACHE[url] = payload
+                _cache_put(url, payload)
                 return payload
         except urllib.error.HTTPError as e:
             last_err = e
             retry_after = e.headers.get("Retry-After") if e.headers else None
             log.warning("HTTP %s for %s (attempt %s/%s)", e.code, url, attempt + 1, retries + 1)
+            if e.code == 429:
+                _STATS["http_429"] += 1
             if e.code == 429 and attempt < retries:
-                wait = 8.0 * (attempt + 1)
-                if _is_geckoterminal(url) and _GT_CALL_TIMES:
-                    wait = max(wait, 60.0 - (time.monotonic() - _GT_CALL_TIMES[0]) + 0.05)
+                # A full-minute pause does not fit a 2-minute cycle. Back off briefly, then skip.
+                wait = 6.0 * (attempt + 1)
                 if retry_after:
                     try:
-                        wait = max(wait, float(retry_after))
+                        wait = min(12.0, max(wait, float(retry_after)))
                     except ValueError:
                         pass
+                wait = min(wait, 12.0)
                 if not _sleep_with_budget(wait, url, "HTTP 429"):
                     break
                 continue
@@ -218,6 +286,17 @@ def fetch_gt_trending_pools(page: int = 1) -> list[dict[str, Any]]:
     return [_parse_gt_pool(item) for item in data["data"]]
 
 
+def fetch_gt_top_volume_pools(page: int = 1) -> list[dict[str, Any]]:
+    data = _http_get_json(
+        "https://api.geckoterminal.com/api/v2/networks/solana/pools"
+        f"?sort=h24_volume_usd_desc&page={page}"
+    )
+    if not data or not isinstance(data.get("data"), list):
+        log.warning("GeckoTerminal top-volume pools unavailable (page %s)", page)
+        return []
+    return [_parse_gt_pool(item) for item in data["data"]]
+
+
 def fetch_gt_new_pools(page: int = 1) -> list[dict[str, Any]]:
     data = _http_get_json(f"https://api.geckoterminal.com/api/v2/networks/solana/new_pools?page={page}")
     if not data or not isinstance(data.get("data"), list):
@@ -236,7 +315,7 @@ def prefetch_gt_pools(pool_addresses: list[str]) -> dict[str, dict[str, Any]]:
     found: dict[str, dict[str, Any]] = {}
     missing: list[str] = []
     for addr in unique:
-        cached = _CACHE.get(_pool_cache_key(addr))
+        cached = _cache_get(_pool_cache_key(addr))
         if isinstance(cached, dict):
             found[addr] = cached
         else:
@@ -256,13 +335,13 @@ def prefetch_gt_pools(pool_addresses: list[str]) -> dict[str, dict[str, Any]]:
             addr = parsed.get("pool_address") or ""
             if not addr:
                 continue
-            _CACHE[_pool_cache_key(addr)] = parsed
+            _cache_put(_pool_cache_key(addr), parsed)
             found[addr] = parsed
     return found
 
 
 def fetch_gt_pool(pool_address: str) -> Optional[dict[str, Any]]:
-    cached = _CACHE.get(_pool_cache_key(pool_address))
+    cached = _cache_get(_pool_cache_key(pool_address))
     if isinstance(cached, dict):
         _STATS["gt_cache_hits"] += 1
         return cached
@@ -271,7 +350,7 @@ def fetch_gt_pool(pool_address: str) -> Optional[dict[str, Any]]:
         log.warning("GeckoTerminal pool unavailable: %s", pool_address)
         return None
     parsed = _parse_gt_pool(data["data"])
-    _CACHE[_pool_cache_key(pool_address)] = parsed
+    _cache_put(_pool_cache_key(pool_address), parsed)
     return parsed
 
 
@@ -284,7 +363,7 @@ def fetch_gt_ohlcv(
     token=base pins the candles to the same token as the pool's base_token_price_usd.
     """
     cache_key = f"gt-ohlcv:{pool_address}:{timeframe}:{aggregate}"
-    cached = _CACHE.get(cache_key)
+    cached = _cache_get(cache_key)
     if isinstance(cached, tuple) and len(cached) == 2:
         cached_limit, cached_candles = cached
         if isinstance(cached_candles, list) and int(cached_limit) >= int(limit):
@@ -316,7 +395,7 @@ def fetch_gt_ohlcv(
                 "v": _safe_float(row[5]),
             })
     candles.sort(key=lambda x: x["ts"])
-    _CACHE[cache_key] = (limit, candles)
+    _cache_put(cache_key, (limit, candles))
     return candles
 
 
@@ -327,7 +406,7 @@ def fetch_gt_ohlcv_15m(pool_address: str, limit: int = 40) -> list[dict[str, Any
 
 def fetch_gt_trades(pool_address: str, min_usd: float = 0.0) -> list[dict[str, Any]]:
     cache_key = f"gt-trades:{pool_address}:{min_usd}"
-    cached = _CACHE.get(cache_key)
+    cached = _cache_get(cache_key)
     if isinstance(cached, list):
         _STATS["gt_cache_hits"] += 1
         return cached
@@ -354,20 +433,111 @@ def fetch_gt_trades(pool_address: str, min_usd: float = 0.0) -> list[dict[str, A
             "from_token": attrs.get("from_token_address") or "",
             "to_token": attrs.get("to_token_address") or "",
         })
-    _CACHE[cache_key] = out
+    _cache_put(cache_key, out)
     return out
 
 
+def _solana_mints(payload: Any) -> set[str]:
+    if not isinstance(payload, list):
+        return set()
+    return {
+        str(item.get("tokenAddress"))
+        for item in payload
+        if isinstance(item, dict) and item.get("chainId") == "solana" and item.get("tokenAddress")
+    }
+
+
 def fetch_dexscreener_boosted_mints() -> set[str]:
-    """Optional cross-reference of currently boosted Solana tokens on DexScreener."""
+    """Top boosted Solana tokens on DexScreener."""
     data = _http_get_json("https://api.dexscreener.com/token-boosts/top/v1")
     if not isinstance(data, list):
         log.warning("DexScreener boosted tokens unavailable")
         return set()
+    return _solana_mints(data)
+
+
+def fetch_dexscreener_latest_boosts() -> set[str]:
+    data = _http_get_json("https://api.dexscreener.com/token-boosts/latest/v1")
+    return _solana_mints(data)
+
+
+def fetch_dexscreener_latest_profiles() -> set[str]:
+    data = _http_get_json("https://api.dexscreener.com/token-profiles/latest/v1")
+    return _solana_mints(data)
+
+
+def fetch_dexscreener_pools(mints: list[str]) -> list[dict[str, Any]]:
+    """Best Solana pair per mint, shaped like a GeckoTerminal pool row."""
+    out: list[dict[str, Any]] = []
+    unique = [m for m in dict.fromkeys(mints) if m]
+    for i in range(0, len(unique), 30):
+        chunk = unique[i : i + 30]
+        data = _http_get_json("https://api.dexscreener.com/tokens/v1/solana/" + ",".join(chunk))
+        pairs = data if isinstance(data, list) else (data or {}).get("pairs") if isinstance(data, dict) else None
+        if not isinstance(pairs, list):
+            continue
+        best: dict[str, dict[str, Any]] = {}
+        for pair in pairs:
+            if not isinstance(pair, dict) or pair.get("chainId") != "solana":
+                continue
+            base = pair.get("baseToken") or {}
+            mint = str(base.get("address") or "")
+            if mint not in chunk:
+                continue
+            liq = _safe_float((pair.get("liquidity") or {}).get("usd"))
+            prev = best.get(mint)
+            if prev is None or liq > float(prev.get("liquidity_usd") or 0):
+                best[mint] = _parse_dex_pair(pair)
+        out.extend(best.values())
+    return out
+
+
+def _parse_dex_pair(pair: dict[str, Any]) -> dict[str, Any]:
+    base = pair.get("baseToken") or {}
+    quote = pair.get("quoteToken") or {}
+    vol = pair.get("volume") or {}
+    chg = pair.get("priceChange") or {}
+    txns = pair.get("txns") or {}
+    h1 = txns.get("h1") or {}
+    m5 = txns.get("m5") or {}
+    created_ms = pair.get("pairCreatedAt")
+    created = ""
+    try:
+        if created_ms:
+            from datetime import datetime, timezone
+            created = datetime.fromtimestamp(float(created_ms) / 1000.0, tz=timezone.utc).isoformat()
+    except (TypeError, ValueError, OSError):
+        created = ""
+    symbol = str(base.get("symbol") or "UNKNOWN")
+    quote_symbol = str(quote.get("symbol") or "SOL")
     return {
-        str(item.get("tokenAddress"))
-        for item in data
-        if item.get("chainId") == "solana" and item.get("tokenAddress")
+        "pool_address": str(pair.get("pairAddress") or ""),
+        "token_mint": str(base.get("address") or ""),
+        "base_mint": str(base.get("address") or ""),
+        "quote_mint": str(quote.get("address") or ""),
+        "symbol": symbol,
+        "quote_symbol": quote_symbol,
+        "pool_name": f"{symbol} / {quote_symbol}",
+        "pool_created_at": created,
+        "price_usd": _safe_float(pair.get("priceUsd")),
+        "liquidity_usd": _safe_float((pair.get("liquidity") or {}).get("usd")),
+        "fdv_usd": _safe_float(pair.get("fdv")),
+        "market_cap_usd": _safe_float(pair.get("marketCap")),
+        "volume_m15_usd": _safe_float(vol.get("m5")) * 3.0,
+        "volume_h1_usd": _safe_float(vol.get("h1")),
+        "volume_h6_usd": _safe_float(vol.get("h6")),
+        "volume_h24_usd": _safe_float(vol.get("h24")),
+        "change_m15_pct": _safe_float(chg.get("m5")),
+        "change_h1_pct": _safe_float(chg.get("h1")),
+        "change_h6_pct": _safe_float(chg.get("h6")),
+        "change_h24_pct": _safe_float(chg.get("h24")),
+        "buys_h1": int(h1.get("buys") or 0),
+        "sells_h1": int(h1.get("sells") or 0),
+        "buys_m15": int(m5.get("buys") or 0),
+        "sells_m15": int(m5.get("sells") or 0),
+        "buys_h24": int((txns.get("h24") or {}).get("buys") or 0),
+        "sells_h24": int((txns.get("h24") or {}).get("sells") or 0),
+        "source": "DexScreener",
     }
 
 

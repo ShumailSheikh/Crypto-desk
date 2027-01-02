@@ -9,7 +9,7 @@ from ..config import (
     STOP_LOSS_PCT,
     TAKE_PROFIT_PCT,
 )
-from ..db import log_activity, log_role_decision, utc_now_iso
+from ..db import current_epoch, log_activity, log_role_decision, utc_now_iso
 from ..learning import record_entry
 
 
@@ -56,14 +56,14 @@ def execute_paper_entry(
             entry_market_price, entry_fill_price, quantity, cost_usd,
             entry_fee_usd, entry_slippage_bps,
             current_price, peak_price, stop_loss_price, take_profit_price,
-            trailing_active, trailing_stop_price, entry_rationale
+            trailing_active, trailing_stop_price, entry_rationale, epoch
         ) VALUES (
             'OPEN', ?, ?, ?, ?,
             ?, ?,
             ?, ?, ?, ?,
             ?, ?,
             ?, ?, ?, ?,
-            0, NULL, ?
+            0, NULL, ?, ?
         )
         """,
         (
@@ -84,6 +84,7 @@ def execute_paper_entry(
             stop_loss_price,
             take_profit_price,
             rationale,
+            current_epoch(conn),
         ),
     )
     pos_id = cur.lastrowid
