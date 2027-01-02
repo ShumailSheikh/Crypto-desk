@@ -1,5 +1,5 @@
 """SCOUT role: discovers eligible Solana pools from public APIs."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import sqlite3
 from typing import Any
 
@@ -19,11 +19,10 @@ from ..config import (
     MIN_VOLUME_1H_USD,
     MIN_VOLUME_24H_USD,
     SCOUT_TARGET_POOLS,
-    TOKEN_COOLDOWN_HOURS,
     WIDE_SCOUT_ENABLED,
 )
 from ..db import log_activity, log_role_decision
-from ..learning import log_block, token_block_reason
+from ..learning import entry_block_reason, log_block
 from ..market_data import (
     scan_budget_left,
     fetch_dexscreener_boosted_mints,
@@ -57,18 +56,6 @@ def _buy_ratio(pool: dict[str, Any]) -> float:
 
 def run_scout(conn: sqlite3.Connection, cycle_id: str) -> list[dict[str, Any]]:
     now = datetime.now(timezone.utc)
-    open_mints = {
-        r["token_mint"]
-        for r in conn.execute("SELECT token_mint FROM positions WHERE status = 'OPEN'").fetchall()
-    }
-    cooldown_cutoff = (now - timedelta(hours=TOKEN_COOLDOWN_HOURS)).isoformat()
-    cooldown_mints = {
-        r["token_mint"]
-        for r in conn.execute(
-            "SELECT token_mint FROM positions WHERE status = 'CLOSED' AND closed_at >= ?",
-            (cooldown_cutoff,),
-        ).fetchall()
-    }
 
     boosted_mints = fetch_dexscreener_boosted_mints()
     raw_by_mint: dict[str, dict[str, Any]] = {}
@@ -122,10 +109,7 @@ def run_scout(conn: sqlite3.Connection, cycle_id: str) -> list[dict[str, Any]]:
         if pool.get("quote_symbol", "").upper() not in {"SOL", "WSOL", "USDC", "USDT"}:
             rejected_counts["excluded"] += 1
             continue
-        if mint in open_mints or mint in cooldown_mints:
-            rejected_counts["held_or_cooldown"] += 1
-            continue
-        block_reason = token_block_reason(conn, mint, pool.get("symbol") or mint[:6])
+        block_reason = entry_block_reason(conn, mint, pool.get("symbol") or mint[:6], now)
         if block_reason:
             rejected_counts["held_or_cooldown"] += 1
             log_block(conn, cycle_id, block_reason)

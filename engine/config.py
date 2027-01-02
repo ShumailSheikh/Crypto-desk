@@ -88,6 +88,8 @@ SMART_BOOST_POINTS = 12
 SMART_BOOST_WALLETS_24H = 3
 SMART_BOOST_WALLETS_2H = 2
 SMART_COVER_MINUTES = 45
+# Ignore receipts below this spend. Live $0 and sub-dollar rows were transfers, not buys.
+MIN_SMART_BUY_USD = 10.0
 
 # Hype proxies. The desk cannot read X.
 HYPE_SIGNAL_ENABLED = True

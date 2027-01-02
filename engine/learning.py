@@ -12,6 +12,7 @@ from .config import (
     TOKEN_REPEAT_LOSS_BLOCK,
     TOKEN_REPEAT_LOSS_COUNT,
     TOKEN_REPEAT_LOSS_HOURS,
+    TOKEN_COOLDOWN_HOURS,
     TOKEN_SESSION_LOSS_BLOCK,
     TOKEN_SESSION_LOSS_COUNT,
 )
@@ -170,6 +171,32 @@ def seed_stats_from_closed_positions(conn: sqlite3.Connection) -> None:
             float(row["realized_pnl_usd"] or 0.0),
             row["closed_at"] or "",
         )
+
+
+def entry_block_reason(conn: sqlite3.Connection, mint: str, symbol: str, now: Optional[datetime] = None) -> str:
+    """Block a mint that is already open, still in cooldown, or repeat-loss blocked.
+
+    Identity is the token mint, so a second pool or symbol for the same token cannot re-enter.
+    """
+    now = now or datetime.now(timezone.utc)
+    held = conn.execute(
+        "SELECT id FROM positions WHERE status = 'OPEN' AND token_mint = ? LIMIT 1",
+        (mint,),
+    ).fetchone()
+    if held:
+        return f"Already holding {symbol}"
+    cutoff = (now - timedelta(hours=TOKEN_COOLDOWN_HOURS)).isoformat()
+    cooled = conn.execute(
+        """
+        SELECT closed_at FROM positions
+        WHERE token_mint = ? AND status = 'CLOSED' AND closed_at IS NOT NULL AND closed_at >= ?
+        ORDER BY closed_at DESC LIMIT 1
+        """,
+        (mint, cutoff),
+    ).fetchone()
+    if cooled:
+        return f"Cooldown {symbol}: exited within {TOKEN_COOLDOWN_HOURS:.0f}h"
+    return token_block_reason(conn, mint, symbol, now)
 
 
 def token_block_reason(conn: sqlite3.Connection, mint: str, symbol: str, now: Optional[datetime] = None) -> str:

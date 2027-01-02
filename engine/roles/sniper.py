@@ -1,16 +1,18 @@
 """SNIPER role: simulates paper entry with realistic DEX fee, network fee, and slippage."""
 import sqlite3
-from typing import Any
+from typing import Any, Optional
 
 from ..config import (
     BASE_SLIPPAGE_BPS,
     DEX_FEE_BPS,
+    MAX_POSITION_PCT,
     NETWORK_FEE_USD,
     STOP_LOSS_PCT,
     TAKE_PROFIT_PCT,
 )
 from ..db import current_epoch, log_activity, log_role_decision, utc_now_iso
-from ..learning import record_entry
+from ..learning import entry_block_reason, log_block, record_entry
+from .risk import compute_portfolio_state
 
 
 def calc_slippage_bps(order_usd: float, liquidity_usd: float) -> float:
@@ -23,10 +25,22 @@ def execute_paper_entry(
     cycle_id: str,
     winner: dict[str, Any],
     order_usd: float,
-) -> dict[str, Any]:
+) -> Optional[dict[str, Any]]:
     pool = winner["pool"]
     sym = pool["symbol"]
     mint = pool["token_mint"]
+    block = entry_block_reason(conn, mint, sym)
+    if block:
+        log_block(conn, cycle_id, block)
+        log_role_decision(conn, cycle_id, "SNIPER", "SKIP", block, symbol=sym, token_mint=mint)
+        return None
+    state = compute_portfolio_state(conn)
+    token_cap = round(float(state["equity_usd"]) * MAX_POSITION_PCT, 2)
+    if order_usd > token_cap + 0.01:
+        reason = f"Skip {sym}: ${order_usd:.2f} exceeds the {MAX_POSITION_PCT*100:.0f}% token cap ${token_cap:.2f}"
+        log_block(conn, cycle_id, reason)
+        log_role_decision(conn, cycle_id, "SNIPER", "SKIP", reason, symbol=sym, token_mint=mint)
+        return None
     market_price = float(pool["price_usd"])
     liquidity_usd = float(pool["liquidity_usd"])
 

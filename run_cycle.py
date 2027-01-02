@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from engine.config import (
     DB_PATH,
     LOCK_PATH,
+    MIN_SMART_BUY_USD,
     SMART_BOOST_WALLETS_2H,
     SMART_BOOST_WALLETS_24H,
     SMART_MONEY_ENTRY_BOOST,
@@ -28,6 +29,7 @@ from engine.market_data import (
     reset_cycle_market_state,
     set_request_priority,
 )
+from engine.learning import entry_block_reason, log_block
 from engine.persist import StateError, require_valid_state
 from engine.roles.chief import run_chief_decision
 from engine.roles.exit import run_exit_checks
@@ -60,6 +62,7 @@ def _boost_mints(conn) -> set[str]:
             "boughtAt": r["bought_at"],
         }
         for r in rows
+        if float(r["usd"] or 0.0) >= MIN_SMART_BUY_USD
     ]
     now = time.time()
     flagged = set()
@@ -145,12 +148,29 @@ def run_once() -> dict:
                         pool["smart_boost"] = True
                         boost_fired = True
                 known = {p.get("token_mint") for p in candidates}
-                extra_mints = [m for m in boosts if m not in known][:3]
+                extra_mints = []
+                for mint in boosts:
+                    if mint in known:
+                        continue
+                    reason = entry_block_reason(conn, mint, mint[:6])
+                    if reason:
+                        log_block(conn, cycle_id, reason)
+                        continue
+                    extra_mints.append(mint)
+                    if len(extra_mints) >= 3:
+                        break
                 if extra_mints:
                     for pool in fetch_dexscreener_pools(extra_mints):
+                        mint = pool.get("token_mint") or ""
+                        reason = entry_block_reason(conn, mint, pool.get("symbol") or mint[:6])
+                        if reason or mint in known:
+                            if reason:
+                                log_block(conn, cycle_id, reason)
+                            continue
                         pool["smart_boost"] = True
                         pool["early"] = False
                         candidates.append(pool)
+                        known.add(mint)
                         boost_fired = True
 
             evaluated = []
@@ -185,6 +205,8 @@ def run_once() -> dict:
             if winner is not None:
                 entry_event = execute_paper_entry(conn, cycle_id, winner, risk_result["approved_usd"])
                 conn.commit()
+                if entry_event is None:
+                    winner = None
 
             try:
                 smart_money = run_smart_money(conn, cycle_id)

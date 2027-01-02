@@ -82,7 +82,7 @@ class BuyDetectionTest(unittest.TestCase):
         self.assertEqual(buys[0]["mint"], TOKEN)
         self.assertAlmostEqual(buys[0]["usd"], 30.0, places=2)
 
-    def test_sponsored_fill_counts_when_another_account_pays(self):
+    def test_sponsored_receipt_without_wallet_spend_is_not_a_buy(self):
         payer = "Payer11111111111111111111111111111111111111"
         tx = {
             "blockTime": 1798700000,
@@ -104,10 +104,46 @@ class BuyDetectionTest(unittest.TestCase):
                 "postTokenBalances": [_token(WALLET, TOKEN, "1500000", 6)],
             },
         }
+        self.assertEqual(detect_buys(tx, WALLET, sol_usd=100.0), [])
+
+    def test_sponsored_fee_still_prices_the_wallet_usdc_spend(self):
+        payer = "Payer11111111111111111111111111111111111111"
+        tx = {
+            "blockTime": 1798700000,
+            "transaction": {
+                "signatures": ["sig-usdc-sponsored"],
+                "message": {
+                    "accountKeys": [
+                        {"pubkey": payer, "signer": True},
+                        {"pubkey": WALLET, "signer": False},
+                    ]
+                },
+            },
+            "meta": {
+                "err": None,
+                "fee": 5000,
+                "preBalances": [2_000_000_000, 1_000_000],
+                "postBalances": [1_999_995_000, 1_000_000],
+                "preTokenBalances": [_token(WALLET, USDC, "40000000")],
+                "postTokenBalances": [
+                    _token(WALLET, USDC, "15000000"),
+                    _token(WALLET, TOKEN, "9000000"),
+                ],
+            },
+        }
         buys = detect_buys(tx, WALLET, sol_usd=100.0)
         self.assertEqual(len(buys), 1)
-        self.assertEqual(buys[0]["mint"], TOKEN)
-        self.assertGreater(buys[0]["usd"], 90.0)
+        self.assertAlmostEqual(buys[0]["usd"], 25.0, places=2)
+
+    def test_dust_sol_spend_is_ignored(self):
+        tx = _tx(
+            pre_sol=1_000_000_000,
+            post_sol=950_000_000,
+            pre_tokens=[],
+            post_tokens=[_token(WALLET, TOKEN, "1500000", 6)],
+        )
+        # 0.05 SOL at $100 is $5, below the $10 floor.
+        self.assertEqual(detect_buys(tx, WALLET, sol_usd=100.0), [])
 
     def test_token_transfer_without_spend_is_not_a_buy(self):
         tx = _tx(
@@ -140,6 +176,12 @@ class FlagAggregationTest(unittest.TestCase):
             "usd": 25.0,
             "boughtAt": when.isoformat(),
         }
+
+    def test_dust_receipts_do_not_create_a_flag(self):
+        buys = [self._buy(f"w{i}", f"h{i}", 1) for i in range(3)]
+        for buy in buys:
+            buy["usd"] = 0.4
+        self.assertEqual(aggregate_flags(buys), [])
 
     def test_three_wallets_flag_and_two_wallets_watch(self):
         buys = [

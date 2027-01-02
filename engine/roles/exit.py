@@ -99,14 +99,93 @@ def candles_disagree_with_price(candles: list[dict[str, Any]], pool_price: float
     return ratio > PRICE_DISAGREE_FACTOR or ratio < 1.0 / PRICE_DISAGREE_FACTOR
 
 
+def close_duplicate_open_positions(conn: sqlite3.Connection, cycle_id: str) -> list[dict[str, Any]]:
+    """Keep the oldest open position per mint and close newer duplicates at the next live price."""
+    from ..db import current_epoch
+
+    rows = conn.execute(
+        "SELECT * FROM positions WHERE status = 'OPEN' AND epoch = ? ORDER BY opened_at ASC, id ASC",
+        (current_epoch(conn),),
+    ).fetchall()
+    seen: set[str] = set()
+    closed: list[dict[str, Any]] = []
+    now_iso = utc_now_iso()
+    for pos in rows:
+        mint = pos["token_mint"]
+        if mint not in seen:
+            seen.add(mint)
+            continue
+        pool = fetch_gt_pool(pos["pool_address"])
+        price = float(pool["price_usd"]) if pool and float(pool.get("price_usd") or 0.0) > 0 else 0.0
+        if price <= 0:
+            log_activity(
+                conn,
+                cycle_id,
+                "EXIT",
+                "warn",
+                f"Duplicate {pos['symbol']} position {pos['id']} stays open until a live price is available.",
+            )
+            continue
+        liquidity = float(pool.get("liquidity_usd") or 50_000.0)
+        qty = float(pos["quantity"])
+        cost = float(pos["cost_usd"])
+        gross = qty * price
+        slip = calc_slippage_bps(gross, liquidity)
+        fill = price * (1.0 - slip / 10_000.0)
+        dex_fee = round(qty * fill * (DEX_FEE_BPS / 10_000.0), 4)
+        exit_fee = round(dex_fee + NETWORK_FEE_USD, 4)
+        proceeds = max(round(qty * fill - exit_fee, 4), 0.0)
+        pnl = round(proceeds - cost, 4)
+        pnl_pct = round((pnl / cost) * 100.0, 2) if cost > 0 else 0.0
+        conn.execute(
+            """
+            UPDATE positions SET
+                status = 'CLOSED', last_checked_at = ?, closed_at = ?, current_price = ?,
+                exit_market_price = ?, exit_fill_price = ?, exit_fee_usd = ?,
+                proceeds_usd = ?, realized_pnl_usd = ?, realized_pnl_pct = ?,
+                exit_reason = 'DUPLICATE_POSITION'
+            WHERE id = ? AND status = 'OPEN'
+            """,
+            (now_iso, now_iso, price, price, fill, exit_fee, proceeds, pnl, pnl_pct, pos["id"]),
+        )
+        conn.execute(
+            """
+            UPDATE account SET
+                cash_usd = cash_usd + ?,
+                realized_pnl_usd = realized_pnl_usd + ?,
+                total_fees_usd = total_fees_usd + ?,
+                updated_at = ?
+            WHERE id = 1
+            """,
+            (proceeds, pnl, exit_fee, now_iso),
+        )
+        summary = (
+            f"SELL {pos['symbol']} (DUPLICATE_POSITION) @ ${fill:.6g} | "
+            f"closed newer position {pos['id']}, kept the older open lot. "
+            f"proceeds ${proceeds:.2f}, P&L ${pnl:+.2f}."
+        )
+        log_role_decision(
+            conn, cycle_id, "EXIT", "DUPLICATE_POSITION", summary,
+            symbol=pos["symbol"], token_mint=mint,
+            details={"position_id": pos["id"], "realized_pnl_usd": pnl},
+        )
+        log_activity(conn, cycle_id, "EXIT", "action", summary)
+        record_close(conn, int(pos["id"]), mint, pos["symbol"], pnl, now_iso)
+        closed.append({"position_id": pos["id"], "symbol": pos["symbol"], "reason": "DUPLICATE_POSITION", "pnl_usd": pnl})
+    return closed
+
+
 def run_exit_checks(conn: sqlite3.Connection, cycle_id: str, price_only: bool = False) -> list[dict[str, Any]]:
     from ..db import current_epoch
 
+    duplicate_closes = close_duplicate_open_positions(conn, cycle_id)
     open_rows = conn.execute(
         "SELECT * FROM positions WHERE status = 'OPEN' AND epoch = ? ORDER BY id ASC",
         (current_epoch(conn),),
     ).fetchall()
     if not open_rows:
+        if duplicate_closes:
+            return duplicate_closes
         summary = "No open positions to monitor."
         log_role_decision(conn, cycle_id, "EXIT", "IDLE", summary)
         return []
@@ -344,4 +423,4 @@ def run_exit_checks(conn: sqlite3.Connection, cycle_id: str, price_only: bool = 
         log_role_decision(conn, cycle_id, "EXIT", "HOLD", summary, symbol=sym, token_mint=mint)
         log_activity(conn, cycle_id, "EXIT", "warn" if data_failed else "info", summary)
 
-    return closed_events
+    return duplicate_closes + closed_events
