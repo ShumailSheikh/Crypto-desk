@@ -22,13 +22,22 @@ def _default_gt_per_min() -> int:
 
 
 GT_MAX_CALLS_PER_MIN = int(os.environ.get("PAPER_DESK_GT_PER_MIN", str(_default_gt_per_min())))
-HTTP_BUDGET_SEC = float(os.environ.get("PAPER_DESK_HTTP_BUDGET_SEC", "105"))
+# Leave this many GeckoTerminal calls each minute for shortlist candles and trades.
+GT_OHLCV_RESERVE = int(os.environ.get("PAPER_DESK_GT_OHLCV_RESERVE", "10"))
+DEX_MAX_CALLS_PER_MIN = int(os.environ.get("PAPER_DESK_DEX_PER_MIN", "40"))
+RUG_MAX_CALLS_PER_MIN = int(os.environ.get("PAPER_DESK_RUG_PER_MIN", "20"))
+HTTP_BUDGET_SEC = float(os.environ.get("PAPER_DESK_HTTP_BUDGET_SEC", "150"))
+# Non-priority scan calls stop this many seconds before the cycle budget ends.
+SCREEN_RESERVE_SEC = float(os.environ.get("PAPER_DESK_SCREEN_RESERVE_SEC", "55"))
 CACHE_TTL_SEC = float(os.environ.get("PAPER_DESK_CACHE_TTL_SEC", "150"))
 RUG_CACHE_TTL_SEC = 600.0
 
 _CACHE: dict[str, Any] = {}
 _CACHE_AT: dict[str, float] = {}
 _GT_CALL_TIMES: list[float] = []
+_DEX_CALL_TIMES: list[float] = []
+_RUG_CALL_TIMES: list[float] = []
+_PRIORITY = False
 _CYCLE_STARTED = time.monotonic()
 _STATS = {
     "gt_calls": 0,
@@ -39,6 +48,17 @@ _STATS = {
     "failures": 0,
     "waits": 0,
 }
+
+
+def set_request_priority(enabled: bool) -> None:
+    """Shortlist screening and open-position exits may use the reserved candle budget."""
+    global _PRIORITY
+    _PRIORITY = bool(enabled)
+
+
+def scan_budget_left() -> bool:
+    """False when further pool-list calls would eat the shortlist screening reserve."""
+    return _remaining_budget() > SCREEN_RESERVE_SEC
 
 
 def reset_cycle_market_state(*, keep_cache: bool = False) -> None:
@@ -57,6 +77,7 @@ def reset_cycle_market_state(*, keep_cache: bool = False) -> None:
         _CACHE.clear()
         _CACHE_AT.clear()
     _CYCLE_STARTED = now
+    set_request_priority(False)
     _STATS.update({
         "gt_calls": 0,
         "gt_cache_hits": 0,
@@ -66,6 +87,14 @@ def reset_cycle_market_state(*, keep_cache: bool = False) -> None:
         "failures": 0,
         "waits": 0,
     })
+
+
+def _empty_ohlcv(url: str, payload: Any) -> bool:
+    if "/ohlcv/" not in url or not isinstance(payload, dict):
+        return False
+    attrs = (payload.get("data") or {}).get("attributes") if isinstance(payload.get("data"), dict) else None
+    rows = attrs.get("ohlcv_list") if isinstance(attrs, dict) else None
+    return not rows
 
 
 def _ttl_for(key: str) -> float:
@@ -104,40 +133,70 @@ def _is_geckoterminal(url: str) -> bool:
     return GT_HOST in url
 
 
-def _throttle_geckoterminal(url: str) -> bool:
-    """Stay within the keyless GeckoTerminal budget. Return False if the cycle is out of time."""
-    if not _is_geckoterminal(url):
-        return True
+def _source_name(url: str) -> str:
+    if _is_geckoterminal(url):
+        return "geckoterminal"
+    if "api.dexscreener.com" in url:
+        return "dexscreener"
+    if "api.rugcheck.xyz" in url:
+        return "rugcheck"
+    return "other"
+
+
+def _throttle_source(url: str) -> bool:
+    source = _source_name(url)
+    if source == "geckoterminal":
+        return _throttle_window(url, _GT_CALL_TIMES, _gt_limit())
+    if source == "dexscreener":
+        return _throttle_window(url, _DEX_CALL_TIMES, DEX_MAX_CALLS_PER_MIN)
+    if source == "rugcheck":
+        return _throttle_window(url, _RUG_CALL_TIMES, RUG_MAX_CALLS_PER_MIN)
+    return True
+
+
+def _gt_limit() -> int:
+    if _PRIORITY:
+        return GT_MAX_CALLS_PER_MIN
+    return max(1, GT_MAX_CALLS_PER_MIN - GT_OHLCV_RESERVE)
+
+
+def _throttle_window(url: str, stamps: list[float], limit: int) -> bool:
     now = time.monotonic()
     cutoff = now - 60.0
-    while _GT_CALL_TIMES and _GT_CALL_TIMES[0] < cutoff:
-        _GT_CALL_TIMES.pop(0)
-    if len(_GT_CALL_TIMES) >= GT_MAX_CALLS_PER_MIN:
-        wait = 60.0 - (now - _GT_CALL_TIMES[0]) + 0.05
+    while stamps and stamps[0] < cutoff:
+        stamps.pop(0)
+    if len(stamps) >= limit:
+        wait = 60.0 - (now - stamps[0]) + 0.05
         remaining = _remaining_budget()
+        if not _PRIORITY:
+            remaining -= SCREEN_RESERVE_SEC
         if wait > remaining:
             log.warning(
-                "GeckoTerminal rate limit: need %.1fs but only %.1fs remain in the HTTP budget; skipping %s",
+                "%s rate limit: need %.1fs but only %.1fs remain; skipping %s",
+                _source_name(url),
                 wait,
-                remaining,
+                max(0.0, remaining),
                 url,
             )
             _STATS["failures"] += 1
             return False
-        log.warning("GeckoTerminal rate limit: sleeping %.1fs before %s", wait, url)
+        log.warning("%s rate limit: sleeping %.1fs before %s", _source_name(url), wait, url)
         _STATS["waits"] += 1
         time.sleep(max(0.0, wait))
         now = time.monotonic()
         cutoff = now - 60.0
-        while _GT_CALL_TIMES and _GT_CALL_TIMES[0] < cutoff:
-            _GT_CALL_TIMES.pop(0)
-    _GT_CALL_TIMES.append(time.monotonic())
-    _STATS["gt_calls"] += 1
+        while stamps and stamps[0] < cutoff:
+            stamps.pop(0)
+    stamps.append(time.monotonic())
+    if _is_geckoterminal(url):
+        _STATS["gt_calls"] += 1
     return True
 
 
 def _sleep_with_budget(seconds: float, url: str, reason: str) -> bool:
     remaining = _remaining_budget()
+    if not _PRIORITY:
+        remaining -= SCREEN_RESERVE_SEC
     if seconds > remaining:
         log.warning(
             "%s for %s needs %.1fs but only %.1fs remain in the HTTP budget",
@@ -162,11 +221,14 @@ def _http_get_json(url: str, timeout: float = 15.0, retries: int = 2) -> Optiona
 
     last_err: Optional[Exception] = None
     for attempt in range(retries + 1):
-        if _remaining_budget() <= 0:
+        remaining = _remaining_budget()
+        if not _PRIORITY:
+            remaining -= SCREEN_RESERVE_SEC
+        if remaining <= 0:
             log.warning("HTTP budget exhausted; skipping %s", url)
             _STATS["failures"] += 1
             return None
-        if not _throttle_geckoterminal(url):
+        if not _throttle_source(url):
             return None
         if "api.dexscreener.com" in url:
             _STATS["dexscreener_calls"] += 1
@@ -180,7 +242,8 @@ def _http_get_json(url: str, timeout: float = 15.0, retries: int = 2) -> Optiona
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 raw = resp.read().decode("utf-8", "replace")
                 payload = json.loads(raw)
-                _cache_put(url, payload)
+                if not _empty_ohlcv(url, payload):
+                    _cache_put(url, payload)
                 return payload
         except urllib.error.HTTPError as e:
             last_err = e
@@ -395,6 +458,9 @@ def fetch_gt_ohlcv(
                 "v": _safe_float(row[5]),
             })
     candles.sort(key=lambda x: x["ts"])
+    if not candles:
+        log.warning("GeckoTerminal OHLCV empty: %s %s/%s", pool_address, aggregate, timeframe)
+        return []
     _cache_put(cache_key, (limit, candles))
     return candles
 

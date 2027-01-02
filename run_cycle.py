@@ -21,7 +21,7 @@ from engine.config import (
     STATE_DIR,
 )
 from engine.db import get_conn, init_db, log_activity, utc_now_iso
-from engine.market_data import fetch_dexscreener_pools, market_stats, reset_cycle_market_state
+from engine.market_data import fetch_dexscreener_pools, market_stats, reset_cycle_market_state, set_request_priority
 from engine.persist import StateError, require_valid_state
 from engine.roles.chief import run_chief_decision
 from engine.roles.exit import run_exit_checks
@@ -84,6 +84,7 @@ def run_exits_only() -> dict:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     require_valid_state(DB_PATH)
     reset_cycle_market_state(keep_cache=True)
+    set_request_priority(True)
     with open(LOCK_PATH, "w") as lock_fp:
         fcntl.flock(lock_fp.fileno(), fcntl.LOCK_EX)
         init_db()
@@ -120,8 +121,10 @@ def run_once() -> dict:
             )
             conn.commit()
 
+            set_request_priority(True)
             closed_events = run_exit_checks(conn, cycle_id)
             conn.commit()
+            set_request_priority(False)
 
             candidates = run_scout(conn, cycle_id)
             conn.commit()
@@ -145,6 +148,7 @@ def run_once() -> dict:
                         boost_fired = True
 
             evaluated = []
+            set_request_priority(True)
             for pool in candidates:
                 try:
                     rug = run_rug_check(conn, cycle_id, pool)
@@ -163,6 +167,7 @@ def run_once() -> dict:
                     continue
                 evaluated.append({"pool": pool, "rug": rug, "whale": whale, "signal": signal})
                 conn.commit()
+            set_request_priority(False)
 
             risk_result = run_risk_check(conn, cycle_id)
             conn.commit()
