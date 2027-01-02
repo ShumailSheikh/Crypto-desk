@@ -80,5 +80,36 @@ class OtherActiveRunTest(unittest.TestCase):
         self.assertEqual(slept.call_args.args[0], 20)
 
 
+class MainHeadTest(unittest.TestCase):
+    def test_detects_when_main_has_moved(self):
+        with mock.patch.object(desk_loop, "main_head_sha", return_value="bbbbbbb"):
+            self.assertTrue(desk_loop.main_has_moved("aaaaaaa"))
+            self.assertFalse(desk_loop.main_has_moved("bbbbbbb"))
+
+    def test_api_failure_does_not_look_like_a_new_commit(self):
+        with mock.patch.object(desk_loop, "main_head_sha", return_value=""):
+            self.assertFalse(desk_loop.main_has_moved("aaaaaaa"))
+
+    def test_pending_push_run_blocks_a_second_dispatch(self):
+        def fake_api(path: str) -> dict:
+            if "status=queued" in path:
+                return {"workflow_runs": [{"id": 44, "status": "queued"}]}
+            return {"workflow_runs": []}
+
+        with mock.patch.dict("os.environ", {"GITHUB_RUN_ID": "99"}), mock.patch.object(
+            desk_loop, "_api", side_effect=fake_api
+        ):
+            self.assertTrue(desk_loop.pending_successor_exists())
+
+    def test_dispatch_skips_when_a_successor_is_already_pending(self):
+        with mock.patch.object(desk_loop, "past_deadline", return_value=False), mock.patch.object(
+            desk_loop, "other_active_run", return_value=False
+        ), mock.patch.object(desk_loop, "pending_successor_exists", return_value=True), mock.patch.object(
+            desk_loop.subprocess, "run"
+        ) as run:
+            desk_loop.dispatch_successor()
+        run.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
