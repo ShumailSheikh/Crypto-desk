@@ -17,12 +17,21 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from engine.persist import StateError, publish_ci, restore_ci_binary, validate_db, validate_snapshot
-from engine.config import DB_PATH, SNAPSHOT_PATH
+from engine.config import (
+    DB_PATH,
+    ENTRY_CYCLE_SECONDS,
+    EXIT_POLL_SECONDS,
+    FAST_CYCLES_ENABLED,
+    PUBLISH_MAX_SECONDS,
+    PUBLISH_MIN_SECONDS,
+    SNAPSHOT_PATH,
+    TRIAL_DEADLINE,
+)
 
 CT = ZoneInfo("America/Chicago")
-DEADLINE = datetime(2027, 1, 6, 0, 0, tzinfo=CT)
+DEADLINE = TRIAL_DEADLINE
 LOOP_SECONDS = int(os.environ.get("PAPER_DESK_LOOP_SECONDS", str(5 * 3600 + 30 * 60)))
-CYCLE_RESERVE_SECONDS = 8 * 60
+CYCLE_RESERVE_SECONDS = 3 * 60 if FAST_CYCLES_ENABLED else 8 * 60
 WORKFLOW = "paper-desk.yml"
 ACTIVE_RUN_MAX_AGE_SECONDS = 6 * 3600
 STARTUP_WAIT_SECONDS = 180
@@ -153,22 +162,30 @@ def publish_if_valid() -> None:
         log(f"Publish failed: {exc}")
 
 
-def run_one_cycle() -> None:
+def restore_once() -> bool:
     try:
         source = restore_ci_binary()
         log(f"Restored desk state from {source}")
+        return True
     except StateError as exc:
         log(f"Restore failed: {exc}")
-        return
+        return False
 
+
+def run_one_cycle() -> None:
     code = run_cmd([sys.executable, "run_cycle.py"])
     if code != 0:
         log(f"Cycle exited {code}; keeping the loop alive and publishing any valid state.")
-    publish_if_valid()
+
+
+def run_exit_poll() -> None:
+    code = run_cmd([sys.executable, "run_cycle.py", "--exits-only"])
+    if code != 0:
+        log(f"Exit poll exited {code}; keeping the loop alive.")
 
 
 def disable_workflow() -> None:
-    log("Reached 2027-01-06 00:00 America/Chicago; disabling paper-desk workflow.")
+    log("Reached 2027-01-16 00:00 America/Chicago; disabling paper-desk workflow.")
     subprocess.run(["gh", "workflow", "disable", WORKFLOW], cwd=str(ROOT), check=False)
 
 
@@ -196,7 +213,11 @@ def main() -> int:
     if wait_for_other_run_to_clear():
         return 0
 
+    if not restore_once():
+        return 1
+
     started = time.time()
+    last_publish = 0.0
     cycle_no = 0
     while True:
         if past_deadline():
@@ -207,22 +228,65 @@ def main() -> int:
 
         cycle_no += 1
         log(f"=== loop cycle {cycle_no} ===")
+        cycle_started = time.time()
         run_one_cycle()
+        publish_if_valid()
+        last_publish = time.time()
 
         elapsed = time.time() - started
         remaining = LOOP_SECONDS - elapsed
-        wait = seconds_until_next_mark()
+        if FAST_CYCLES_ENABLED:
+            wait = max(1, ENTRY_CYCLE_SECONDS - int(time.time() - cycle_started))
+        else:
+            wait = seconds_until_next_mark()
         if remaining <= CYCLE_RESERVE_SECONDS or wait + CYCLE_RESERVE_SECONDS > remaining:
             log(f"Loop budget exhausted after {elapsed:.0f}s; handing off.")
             break
         if past_deadline():
             disable_workflow()
             return 0
-        log(f"Sleeping {wait}s until the next 15-minute mark.")
-        time.sleep(wait)
+
+        if not FAST_CYCLES_ENABLED:
+            log(f"Sleeping {wait}s until the next 15-minute mark.")
+            time.sleep(wait)
+            continue
+
+        log(f"Watching exits for {wait}s before the next entry cycle.")
+        deadline_wait = time.time() + wait
+        while time.time() < deadline_wait:
+            slice_s = min(EXIT_POLL_SECONDS, max(1, int(deadline_wait - time.time())))
+            time.sleep(slice_s)
+            if past_deadline() or other_active_run():
+                break
+            run_exit_poll()
+            since_publish = time.time() - last_publish
+            if since_publish >= PUBLISH_MAX_SECONDS or (
+                since_publish >= PUBLISH_MIN_SECONDS and _snapshot_changed()
+            ):
+                publish_if_valid()
+                last_publish = time.time()
+        if past_deadline():
+            disable_workflow()
+            return 0
+        if other_active_run():
+            return 0
 
     dispatch_successor()
     return 0
+
+
+_LAST_SNAPSHOT = ""
+
+
+def _snapshot_changed() -> bool:
+    global _LAST_SNAPSHOT
+    try:
+        current = SNAPSHOT_PATH.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    changed = current != _LAST_SNAPSHOT
+    _LAST_SNAPSHOT = current
+    return changed
 
 
 if __name__ == "__main__":

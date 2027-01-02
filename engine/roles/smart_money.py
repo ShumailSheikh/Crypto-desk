@@ -29,11 +29,11 @@ USDT_MINT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
 WSOL_MINT = "So11111111111111111111111111111111111111112"
 CASH_MINTS = {USDC_MINT, USDT_MINT, WSOL_MINT}
 
-WALLETS_PER_CYCLE = 5
+WALLETS_PER_CYCLE = 5  # legacy 15-minute rotation; fast cycles recompute this
 SIGNATURE_LIMIT = 12
 TX_PER_WALLET = 3
-RPC_CALL_BUDGET = 40
-RPC_PAUSE_SEC = 0.55
+RPC_CALL_BUDGET = 70
+RPC_PAUSE_SEC = 0.35
 WINDOW_SEC = 24 * 3600
 FLAG_WALLETS = 3
 WATCH_WALLETS = 2
@@ -50,6 +50,18 @@ def rpc_stats() -> dict[str, int]:
 
 def reset_rpc_stats() -> None:
     _RPC_STATS.update({"calls": 0, "waits": 0, "failures": 0})
+
+
+def wallets_per_cycle(wallet_count: int) -> int:
+    """How many wallets to scan so the full list is covered in about SMART_COVER_MINUTES."""
+    try:
+        from ..config import ENTRY_CYCLE_SECONDS, FAST_CYCLES_ENABLED, SMART_COVER_MINUTES
+    except Exception:
+        return WALLETS_PER_CYCLE
+    if not FAST_CYCLES_ENABLED or wallet_count <= 0:
+        return WALLETS_PER_CYCLE
+    cycles = max(1, int(SMART_COVER_MINUTES * 60 / max(ENTRY_CYCLE_SECONDS, 1)))
+    return max(1, (wallet_count + cycles - 1) // cycles)
 
 
 def load_wallets() -> list[dict[str, str]]:
@@ -342,7 +354,8 @@ def _next_wallet_batch(conn: sqlite3.Connection, wallets: list[dict[str, str]]) 
     row = conn.execute("SELECT value FROM smart_money_meta WHERE key = 'wallet_cursor'").fetchone()
     start = int(row["value"]) if row else 0
     start %= len(wallets)
-    batch = [wallets[(start + i) % len(wallets)] for i in range(min(WALLETS_PER_CYCLE, len(wallets)))]
+    batch_n = min(wallets_per_cycle(len(wallets)), len(wallets))
+    batch = [wallets[(start + i) % len(wallets)] for i in range(batch_n)]
     nxt = (start + len(batch)) % len(wallets)
     conn.execute(
         "INSERT INTO smart_money_meta (key, value) VALUES ('wallet_cursor', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",

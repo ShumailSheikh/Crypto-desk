@@ -3,6 +3,12 @@ import sqlite3
 from typing import Any
 
 from ..config import (
+    EARLY_DISCOVERY_ENABLED,
+    EARLY_MAX_AGE_HOURS,
+    EARLY_MAX_SINGLE_HOLDER_PCT,
+    EARLY_MAX_TOP5_HOLDERS_PCT,
+    EARLY_MIN_LP_LOCKED_PCT,
+    EARLY_MIN_LIQUIDITY_USD,
     MAX_RUGCHECK_SCORE_NORM,
     MAX_SINGLE_HOLDER_PCT,
     MAX_TOP5_HOLDERS_PCT,
@@ -74,6 +80,12 @@ def run_rug_check(conn: sqlite3.Connection, cycle_id: str, pool: dict[str, Any])
             lp_locked_pct = pct
     lp_locked_pct = round(lp_locked_pct, 1)
 
+    age_h = float(pool.get("age_hours") or 0.0)
+    early = bool(EARLY_DISCOVERY_ENABLED and (pool.get("early") or (0 < age_h < EARLY_MAX_AGE_HOURS)))
+    max_top1 = EARLY_MAX_SINGLE_HOLDER_PCT if early else MAX_SINGLE_HOLDER_PCT
+    max_top5 = EARLY_MAX_TOP5_HOLDERS_PCT if early else MAX_TOP5_HOLDERS_PCT
+    min_liq = EARLY_MIN_LIQUIDITY_USD if early else MIN_LIQUIDITY_USD
+
     reasons: list[str] = []
     if rugged:
         reasons.append("flagged as rugged")
@@ -85,14 +97,16 @@ def run_rug_check(conn: sqlite3.Connection, cycle_id: str, pool: dict[str, Any])
         reasons.append(f"RugCheck score {score_norm} > {MAX_RUGCHECK_SCORE_NORM}")
     if danger_risks:
         reasons.append(f"danger risk(s): {', '.join(danger_risks[:2])}")
-    if top1_pct > MAX_SINGLE_HOLDER_PCT:
-        reasons.append(f"top holder {top1_pct:.1f}% > {MAX_SINGLE_HOLDER_PCT:.0f}%")
-    if top5_pct > MAX_TOP5_HOLDERS_PCT:
-        reasons.append(f"top-5 holders {top5_pct:.1f}% > {MAX_TOP5_HOLDERS_PCT:.0f}%")
+    if top1_pct > max_top1:
+        reasons.append(f"top holder {top1_pct:.1f}% > {max_top1:.0f}%")
+    if top5_pct > max_top5:
+        reasons.append(f"top-5 holders {top5_pct:.1f}% > {max_top5:.0f}%")
     if not holders_raw:
         reasons.append("holder data unavailable")
-    if pool["liquidity_usd"] < MIN_LIQUIDITY_USD:
-        reasons.append(f"liquidity ${pool['liquidity_usd']:,.0f} < ${MIN_LIQUIDITY_USD:,.0f}")
+    if pool["liquidity_usd"] < min_liq:
+        reasons.append(f"liquidity ${pool['liquidity_usd']:,.0f} < ${min_liq:,.0f}")
+    if early and lp_locked_pct < EARLY_MIN_LP_LOCKED_PCT:
+        reasons.append(f"LP locked/burned {lp_locked_pct:.0f}% < {EARLY_MIN_LP_LOCKED_PCT:.0f}%")
 
     passed = len(reasons) == 0
     verdict = "PASS" if passed else "FAIL"

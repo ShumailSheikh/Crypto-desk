@@ -43,8 +43,8 @@ class ExitOfflineTest(unittest.TestCase):
         self.conn.execute(
             """INSERT INTO positions (status, token_mint, pool_address, symbol, pool_name, opened_at, last_checked_at,
                entry_market_price, entry_fill_price, quantity, cost_usd, entry_fee_usd, entry_slippage_bps,
-               current_price, peak_price, stop_loss_price, take_profit_price, trailing_active)
-               VALUES ('OPEN','MINT','POOL','TEST','TEST / SOL',?,?,?,?,10,10,0.05,25,?,?,?,?,0)""",
+               current_price, peak_price, stop_loss_price, take_profit_price, trailing_active, epoch)
+               VALUES ('OPEN','MINT','POOL','TEST','TEST / SOL',?,?,?,?,10,10,0.05,25,?,?,?,?,0,2)""",
             (iso(opened), iso(opened), entry, entry, entry, entry, entry * 0.88, entry * 1.25),
         )
         self.conn.commit()

@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from engine.roles.smart_money import WALLETS_PER_CYCLE, aggregate_flags, detect_buys, load_wallets  # noqa: E402
+from engine.roles.smart_money import aggregate_flags, detect_buys, load_wallets, wallets_per_cycle  # noqa: E402
 
 WALLET = "Wallet1111111111111111111111111111111111111"
 TOKEN = "TokenMint111111111111111111111111111111111"
@@ -46,8 +46,12 @@ class WalletSeedTest(unittest.TestCase):
         self.assertIn("unipcs", handles)
         unipcs = next(row for row in wallets if row["handle"] == "unipcs")
         self.assertEqual(unipcs["wallet"], "2heJbC32Tpfcb3nbUb5ER61K11FGZVfVGtVnDm6LDogF")
-        # Four 15-minute cycles per hour must cover the full list.
-        self.assertGreaterEqual(WALLETS_PER_CYCLE * 4, len(wallets))
+        self.assertGreaterEqual(len(wallets), 50)
+        self.assertLessEqual(len(wallets), 180)
+        # Fast cycles should cover the list within about 45 minutes.
+        per_cycle = wallets_per_cycle(len(wallets))
+        cycles_in_cover = 45 * 60 // 120
+        self.assertGreaterEqual(per_cycle * cycles_in_cover, len(wallets))
 
 
 class BuyDetectionTest(unittest.TestCase):

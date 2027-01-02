@@ -4,8 +4,9 @@ import sqlite3
 from typing import Any, Optional
 
 from ..config import SNAPSHOT_PATH, STATE_DIR
-from ..db import format_ct, log_role_decision, utc_now_iso
+from ..db import current_epoch, format_ct, log_role_decision, utc_now_iso
 from ..market_data import fetch_gt_ohlcv_15m, fetch_gt_pool, fetch_gt_trades
+from ..missed_movers import missed_movers_for_snapshot
 from .risk import compute_portfolio_state
 
 ROLE_ORDER = ["SCOUT", "RUG", "WHALE", "SIGNAL", "RISK", "CHIEF", "SNIPER", "EXIT", "SMART_MONEY", "JOURNAL"]
@@ -37,8 +38,8 @@ def write_journal_and_snapshot(
         """
         INSERT INTO equity_history (
             cycle_id, recorded_at, equity_usd, cash_usd,
-            unrealized_pnl_usd, realized_pnl_usd, open_positions
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            unrealized_pnl_usd, realized_pnl_usd, open_positions, epoch
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             cycle_id,
@@ -48,16 +49,22 @@ def write_journal_and_snapshot(
             round(state["unrealized_pnl_usd"], 4),
             round(state["realized_pnl_usd"], 4),
             state["open_count"],
+            current_epoch(conn),
         ),
     )
 
     total_pnl = state["equity_usd"] - state["starting_balance_usd"]
     roi_pct = (total_pnl / state["starting_balance_usd"] * 100.0) if state["starting_balance_usd"] > 0 else 0.0
 
+    epoch = current_epoch(conn)
     closed_rows = conn.execute(
-        "SELECT * FROM positions WHERE status = 'CLOSED' ORDER BY id DESC LIMIT 20"
+        "SELECT * FROM positions WHERE status = 'CLOSED' AND epoch = ? ORDER BY id DESC LIMIT 20",
+        (epoch,),
     ).fetchall()
-    all_closed = conn.execute("SELECT realized_pnl_usd FROM positions WHERE status = 'CLOSED'").fetchall()
+    all_closed = conn.execute(
+        "SELECT realized_pnl_usd FROM positions WHERE status = 'CLOSED' AND epoch = ?",
+        (epoch,),
+    ).fetchall()
     wins = sum(1 for r in all_closed if float(r["realized_pnl_usd"] or 0.0) > 0)
     total_closed = len(all_closed)
     win_rate_pct = round((wins / total_closed * 100.0), 1) if total_closed > 0 else 0.0
@@ -69,7 +76,10 @@ def write_journal_and_snapshot(
     log_role_decision(conn, cycle_id, "JOURNAL", "LOGGED", journal_summary)
 
     # Open positions
-    open_rows = conn.execute("SELECT * FROM positions WHERE status = 'OPEN' ORDER BY id DESC").fetchall()
+    open_rows = conn.execute(
+        "SELECT * FROM positions WHERE status = 'OPEN' AND epoch = ? ORDER BY id DESC",
+        (epoch,),
+    ).fetchall()
     open_positions = []
     for r in open_rows:
         qty = float(r["quantity"])
@@ -212,7 +222,8 @@ def write_journal_and_snapshot(
 
     # Equity curve (last 40 points)
     eq_rows = conn.execute(
-        "SELECT recorded_at, equity_usd, cash_usd FROM equity_history ORDER BY id DESC LIMIT 40"
+        "SELECT recorded_at, equity_usd, cash_usd FROM equity_history WHERE epoch = ? ORDER BY id DESC LIMIT 40",
+        (epoch,),
     ).fetchall()
     eq_rows = list(reversed(eq_rows))
     equity_curve = [
@@ -247,6 +258,7 @@ def write_journal_and_snapshot(
         "updatedAtCt": format_ct(now_iso),
         "account": {
             "startingUsd": round(state["starting_balance_usd"], 2),
+            "epoch": epoch,
             "equityUsd": round(state["equity_usd"], 2),
             "cashUsd": round(state["cash_usd"], 2),
             "openValueUsd": round(state["open_value_usd"], 2),
@@ -267,6 +279,7 @@ def write_journal_and_snapshot(
         "roles": roles_out,
         "equityCurve": equity_curve,
         "activityLog": activity_log,
+        "missedMovers": missed_movers_for_snapshot(conn),
         "smartMoney": smart_money or {
             "updatedAtCt": format_ct(now_iso),
             "walletsTracked": 0,
@@ -315,6 +328,10 @@ def stabilize_snapshot(snapshot: dict[str, Any]) -> dict[str, Any]:
     if isinstance(smart, dict):
         smart["flags"] = smart.get("flags", [])[:8]
         smart["recentBuys"] = smart.get("recentBuys", [])[:12]
+    missed = snap.get("missedMovers")
+    if isinstance(missed, dict):
+        missed["top"] = missed.get("top", [])[:5]
+        missed.pop("scanned", None)
     snap["focusedToken"]["candles"] = snap["focusedToken"].get("candles", [])[-32:]
     snap["focusedToken"]["recentTrades"] = snap["focusedToken"].get("recentTrades", [])[:12]
     size = lambda: len(json.dumps(snap, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))

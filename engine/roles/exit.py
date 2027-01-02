@@ -99,8 +99,13 @@ def candles_disagree_with_price(candles: list[dict[str, Any]], pool_price: float
     return ratio > PRICE_DISAGREE_FACTOR or ratio < 1.0 / PRICE_DISAGREE_FACTOR
 
 
-def run_exit_checks(conn: sqlite3.Connection, cycle_id: str) -> list[dict[str, Any]]:
-    open_rows = conn.execute("SELECT * FROM positions WHERE status = 'OPEN' ORDER BY id ASC").fetchall()
+def run_exit_checks(conn: sqlite3.Connection, cycle_id: str, price_only: bool = False) -> list[dict[str, Any]]:
+    from ..db import current_epoch
+
+    open_rows = conn.execute(
+        "SELECT * FROM positions WHERE status = 'OPEN' AND epoch = ? ORDER BY id ASC",
+        (current_epoch(conn),),
+    ).fetchall()
     if not open_rows:
         summary = "No open positions to monitor."
         log_role_decision(conn, cycle_id, "EXIT", "IDLE", summary)
@@ -141,8 +146,13 @@ def run_exit_checks(conn: sqlite3.Connection, cycle_id: str) -> list[dict[str, A
         gap = max(0.0, min(now_ts, deadline_ts) - checkpoint_ts)
         tf, agg, candle_secs = choose_candle_size(gap)
         limit = int(min(MAX_CANDLES_PER_REQUEST, max(5, math.ceil((now_ts - checkpoint_ts) / candle_secs) + 3)))
-        candles = fetch_gt_ohlcv(pool_addr, aggregate=agg, limit=limit, timeframe=tf)
-        candles_ok = candles is not None
+        if price_only:
+            # Between full cycles, mark the live pool price and leave candle walking to the next entry cycle.
+            candles = []
+            candles_ok = True
+        else:
+            candles = fetch_gt_ohlcv(pool_addr, aggregate=agg, limit=limit, timeframe=tf)
+            candles_ok = candles is not None
         notes: list[str] = []
 
         usable: list[dict[str, Any]] = []

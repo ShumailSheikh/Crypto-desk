@@ -13,7 +13,13 @@ from ..db import ct_date_str, log_activity, log_role_decision, utc_now_iso
 
 def compute_portfolio_state(conn: sqlite3.Connection) -> dict[str, Any]:
     acct = conn.execute("SELECT * FROM account WHERE id = 1").fetchone()
-    open_rows = conn.execute("SELECT * FROM positions WHERE status = 'OPEN'").fetchall()
+    from ..db import current_epoch
+
+    epoch = current_epoch(conn)
+    open_rows = conn.execute(
+        "SELECT * FROM positions WHERE status = 'OPEN' AND epoch = ?",
+        (epoch,),
+    ).fetchall()
 
     cash_usd = float(acct["cash_usd"])
     open_value_usd = sum(float(r["quantity"]) * float(r["current_price"]) for r in open_rows)
