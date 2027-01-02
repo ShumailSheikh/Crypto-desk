@@ -24,6 +24,9 @@ DEADLINE = datetime(2027, 1, 6, 0, 0, tzinfo=CT)
 LOOP_SECONDS = int(os.environ.get("PAPER_DESK_LOOP_SECONDS", str(5 * 3600 + 30 * 60)))
 CYCLE_RESERVE_SECONDS = 8 * 60
 WORKFLOW = "paper-desk.yml"
+ACTIVE_RUN_MAX_AGE_SECONDS = 6 * 3600
+STARTUP_WAIT_SECONDS = 180
+STARTUP_POLL_SECONDS = 20
 
 
 def log(message: str) -> None:
@@ -62,14 +65,67 @@ def _api(path: str) -> dict:
         return {}
 
 
+def _parse_github_time(value: object) -> float | None:
+    if not value:
+        return None
+    text = str(value).replace("Z", "+00:00")
+    try:
+        return datetime.fromisoformat(text).timestamp()
+    except ValueError:
+        return None
+
+
+def _run_is_stale(run: dict, now: float | None = None) -> bool:
+    started = _parse_github_time(run.get("run_started_at") or run.get("created_at"))
+    if started is None:
+        return False
+    current = time.time() if now is None else now
+    return (current - started) > ACTIVE_RUN_MAX_AGE_SECONDS
+
+
+def _run_is_cancelling(run: dict) -> bool:
+    """True when GitHub still lists the run in progress but cancellation has started."""
+    if str(run.get("conclusion") or "") == "cancelled":
+        return True
+    run_id = run.get("id")
+    if not run_id:
+        return False
+    payload = _api(f"/actions/runs/{run_id}/jobs?per_page=20")
+    jobs = payload.get("jobs") or []
+    if not jobs:
+        return False
+    if all(str(job.get("status") or "") == "completed" for job in jobs):
+        return True
+    return any(str(job.get("conclusion") or "") == "cancelled" for job in jobs)
+
+
 def other_active_run() -> bool:
-    """True when a different paper-desk run is already in progress."""
+    """True when a different paper-desk run is genuinely still running."""
     mine = str(os.environ.get("GITHUB_RUN_ID") or "")
     payload = _api("/actions/workflows/paper-desk.yml/runs?status=in_progress&per_page=20")
     for run in payload.get("workflow_runs") or []:
-        if str(run.get("id")) != mine and run.get("status") == "in_progress":
-            log(f"Another paper-desk run is active ({run.get('id')}); exiting this job.")
+        if str(run.get("id")) == mine or run.get("status") != "in_progress":
+            continue
+        if _run_is_stale(run):
+            log(f"Ignoring stale paper-desk run {run.get('id')} older than 6h.")
+            continue
+        if _run_is_cancelling(run):
+            log(f"Ignoring paper-desk run {run.get('id')} that is already cancelling.")
+            continue
+        log(f"Another paper-desk run is active ({run.get('id')}).")
+        return True
+    return False
+
+
+def wait_for_other_run_to_clear() -> bool:
+    """At startup, wait briefly for a cancelling run to finish. True means exit."""
+    deadline = time.time() + STARTUP_WAIT_SECONDS
+    while other_active_run():
+        if time.time() >= deadline:
+            log("Another paper-desk run stayed active; exiting this job.")
             return True
+        log(f"Waiting {STARTUP_POLL_SECONDS}s for the other paper-desk run to finish.")
+        time.sleep(STARTUP_POLL_SECONDS)
     return False
 
 
@@ -137,7 +193,7 @@ def main() -> int:
     if past_deadline():
         disable_workflow()
         return 0
-    if other_active_run():
+    if wait_for_other_run_to_clear():
         return 0
 
     started = time.time()
