@@ -36,6 +36,7 @@ WORKFLOW = "paper-desk.yml"
 ACTIVE_RUN_MAX_AGE_SECONDS = 6 * 3600
 STARTUP_WAIT_SECONDS = 180
 STARTUP_POLL_SECONDS = 20
+CODE_CHECK_SECONDS = 300
 
 
 def log(message: str) -> None:
@@ -189,12 +190,58 @@ def disable_workflow() -> None:
     subprocess.run(["gh", "workflow", "disable", WORKFLOW], cwd=str(ROOT), check=False)
 
 
+def checked_out_sha() -> str:
+    proc = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=str(ROOT),
+        check=False,
+        text=True,
+        capture_output=True,
+    )
+    return (proc.stdout or "").strip()
+
+
+def main_head_sha() -> str:
+    payload = _api("/commits/main")
+    return str(payload.get("sha") or "")
+
+
+def main_has_moved(start_sha: str) -> bool:
+    """True when main's head is known and differs from the commit this job checked out."""
+    if not start_sha:
+        return False
+    head = main_head_sha()
+    if not head:
+        return False
+    if head == start_sha:
+        return False
+    log(f"main moved from {start_sha[:7]} to {head[:7]}.")
+    return True
+
+
+def pending_successor_exists() -> bool:
+    """True when another paper-desk run is already queued behind this one."""
+    mine = str(os.environ.get("GITHUB_RUN_ID") or "")
+    for status in ("queued", "pending", "waiting", "requested"):
+        payload = _api(f"/actions/workflows/paper-desk.yml/runs?status={status}&per_page=10")
+        for run in payload.get("workflow_runs") or []:
+            if str(run.get("id")) == mine:
+                continue
+            if str(run.get("status") or "") in {"queued", "pending", "waiting", "requested"}:
+                log(f"A paper-desk run is already pending ({run.get('id')}).")
+                return True
+    return False
+
+
 def dispatch_successor() -> None:
     if past_deadline():
         log("Deadline reached; not dispatching a successor.")
         return
     if other_active_run():
         log("Another run is already active; not dispatching a successor.")
+        return
+    if pending_successor_exists():
+        log("A successor is already pending; not dispatching another.")
         return
     log("Dispatching successor paper-desk run.")
     proc = subprocess.run(
@@ -216,8 +263,11 @@ def main() -> int:
     if not restore_once():
         return 1
 
+    start_sha = checked_out_sha()
+    log(f"Checked out {start_sha[:7] or 'unknown'}.")
     started = time.time()
     last_publish = 0.0
+    last_code_check = time.time()
     cycle_no = 0
     while True:
         if past_deadline():
@@ -232,6 +282,11 @@ def main() -> int:
         run_one_cycle()
         publish_if_valid()
         last_publish = time.time()
+        last_code_check = time.time()
+        if main_has_moved(start_sha):
+            log("Finishing this loop so the next run can check out the new main.")
+            dispatch_successor()
+            return 0
 
         elapsed = time.time() - started
         remaining = LOOP_SECONDS - elapsed
@@ -259,6 +314,13 @@ def main() -> int:
             if past_deadline() or other_active_run():
                 break
             run_exit_poll()
+            if time.time() - last_code_check >= CODE_CHECK_SECONDS:
+                last_code_check = time.time()
+                if main_has_moved(start_sha):
+                    publish_if_valid()
+                    log("Finishing this loop so the next run can check out the new main.")
+                    dispatch_successor()
+                    return 0
             since_publish = time.time() - last_publish
             if since_publish >= PUBLISH_MAX_SECONDS or (
                 since_publish >= PUBLISH_MIN_SECONDS and _snapshot_changed()
