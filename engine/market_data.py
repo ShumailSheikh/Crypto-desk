@@ -14,12 +14,20 @@ log = logging.getLogger("paper_desk.market")
 UA = "SolanaPaperDesk/1.0 (+simulated-only)"
 GT_HOST = "api.geckoterminal.com"
 GT_MAX_CALLS_PER_MIN = int(os.environ.get("PAPER_DESK_GT_PER_MIN", "9"))
-HTTP_BUDGET_SEC = float(os.environ.get("PAPER_DESK_HTTP_BUDGET_SEC", "160"))
+HTTP_BUDGET_SEC = float(os.environ.get("PAPER_DESK_HTTP_BUDGET_SEC", "300"))
 
 _CACHE: dict[str, Any] = {}
 _GT_CALL_TIMES: list[float] = []
 _CYCLE_STARTED = time.monotonic()
-_STATS = {"gt_calls": 0, "gt_cache_hits": 0, "failures": 0, "waits": 0}
+_STATS = {
+    "gt_calls": 0,
+    "gt_cache_hits": 0,
+    "dexscreener_calls": 0,
+    "rugcheck_calls": 0,
+    "http_429": 0,
+    "failures": 0,
+    "waits": 0,
+}
 
 
 def reset_cycle_market_state() -> None:
@@ -28,7 +36,15 @@ def reset_cycle_market_state() -> None:
     _CACHE.clear()
     _GT_CALL_TIMES.clear()
     _CYCLE_STARTED = time.monotonic()
-    _STATS.update({"gt_calls": 0, "gt_cache_hits": 0, "failures": 0, "waits": 0})
+    _STATS.update({
+        "gt_calls": 0,
+        "gt_cache_hits": 0,
+        "dexscreener_calls": 0,
+        "rugcheck_calls": 0,
+        "http_429": 0,
+        "failures": 0,
+        "waits": 0,
+    })
 
 
 def market_stats() -> dict[str, int]:
@@ -106,6 +122,10 @@ def _http_get_json(url: str, timeout: float = 15.0, retries: int = 2) -> Optiona
             return None
         if not _throttle_geckoterminal(url):
             return None
+        if "api.dexscreener.com" in url:
+            _STATS["dexscreener_calls"] += 1
+        elif "api.rugcheck.xyz" in url:
+            _STATS["rugcheck_calls"] += 1
         req = urllib.request.Request(
             url,
             headers={"User-Agent": UA, "Accept": "application/json"},
@@ -120,6 +140,8 @@ def _http_get_json(url: str, timeout: float = 15.0, retries: int = 2) -> Optiona
             last_err = e
             retry_after = e.headers.get("Retry-After") if e.headers else None
             log.warning("HTTP %s for %s (attempt %s/%s)", e.code, url, attempt + 1, retries + 1)
+            if e.code == 429:
+                _STATS["http_429"] += 1
             if e.code == 429 and attempt < retries:
                 wait = 8.0 * (attempt + 1)
                 if _is_geckoterminal(url) and _GT_CALL_TIMES:
@@ -214,6 +236,17 @@ def fetch_gt_trending_pools(page: int = 1) -> list[dict[str, Any]]:
     data = _http_get_json(f"https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?page={page}")
     if not data or not isinstance(data.get("data"), list):
         log.warning("GeckoTerminal trending pools unavailable (page %s)", page)
+        return []
+    return [_parse_gt_pool(item) for item in data["data"]]
+
+
+def fetch_gt_top_volume_pools(page: int = 1) -> list[dict[str, Any]]:
+    data = _http_get_json(
+        "https://api.geckoterminal.com/api/v2/networks/solana/pools"
+        f"?sort=h24_volume_usd_desc&page={page}"
+    )
+    if not data or not isinstance(data.get("data"), list):
+        log.warning("GeckoTerminal top-volume pools unavailable (page %s)", page)
         return []
     return [_parse_gt_pool(item) for item in data["data"]]
 

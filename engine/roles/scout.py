@@ -8,6 +8,7 @@ from ..config import (
     EXCLUDED_SYMBOLS,
     MAX_POOL_AGE_DAYS,
     MAX_SCOUT_CANDIDATES,
+    SCOUT_TARGET_POOLS,
     MIN_LIQUIDITY_USD,
     MIN_POOL_AGE_HOURS,
     MIN_VOLUME_1H_USD,
@@ -19,6 +20,7 @@ from ..learning import log_block, token_block_reason
 from ..market_data import (
     fetch_dexscreener_boosted_mints,
     fetch_gt_new_pools,
+    fetch_gt_top_volume_pools,
     fetch_gt_trending_pools,
 )
 
@@ -48,19 +50,28 @@ def run_scout(conn: sqlite3.Connection, cycle_id: str) -> list[dict[str, Any]]:
         ).fetchall()
     }
 
-    trending = fetch_gt_trending_pools(page=1)
-    new_pools = fetch_gt_new_pools(page=1)
     boosted_mints = fetch_dexscreener_boosted_mints()
-
     raw_by_mint: dict[str, dict[str, Any]] = {}
-    for pool in trending + new_pools:
-        mint = pool.get("token_mint") or ""
-        if not mint:
-            continue
-        # Keep highest-liquidity pool per token mint
-        prev = raw_by_mint.get(mint)
-        if prev is None or pool["liquidity_usd"] > prev["liquidity_usd"]:
-            raw_by_mint[mint] = pool
+
+    def _absorb(pools: list[dict[str, Any]]) -> None:
+        for pool in pools:
+            mint = pool.get("token_mint") or ""
+            if not mint:
+                continue
+            prev = raw_by_mint.get(mint)
+            if prev is None or pool["liquidity_usd"] > prev["liquidity_usd"]:
+                raw_by_mint[mint] = pool
+
+    # Pull extra pages until the scan is wide enough. A failed page returns [] and is skipped.
+    for page in (1, 2):
+        _absorb(fetch_gt_trending_pools(page=page))
+        _absorb(fetch_gt_new_pools(page=page))
+        _absorb(fetch_gt_top_volume_pools(page=page))
+        if len(raw_by_mint) >= SCOUT_TARGET_POOLS:
+            break
+    if len(raw_by_mint) < 80:
+        _absorb(fetch_gt_top_volume_pools(page=3))
+        _absorb(fetch_gt_trending_pools(page=3))
 
     candidates: list[dict[str, Any]] = []
     rejected_counts = {"age": 0, "liquidity": 0, "volume": 0, "excluded": 0, "held_or_cooldown": 0}
